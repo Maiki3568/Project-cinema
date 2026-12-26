@@ -1,0 +1,446 @@
+/* Cinema Booking System Desktop — Modern Cinema Theme (layers on AtlantaFX PrimerDark / PrimerLight) */
+
+.root {
+    -fx-font-family: "Segoe UI", "Noto Sans", sans-serif;
+    -fx-font-size: 13.5px;
+    -cinema-accent: #e53946;
+    -cinema-accent-hover: #f24c58;
+    -cinema-gold: #f5b342;
+    -cinema-success: #2ecc71;
+    -cinema-warning: #f59e0b;
+    -cinema-info: #3b82f6;
+}
+
+.root.cinema-dark {
+    -cinema-bg: #0f1219;
+    -cinema-sidebar: #141822;
+    -cinema-surface: #1a202d;
+    -cinema-surface-2: #22293a;
+    -cinema-border: #2a3346;
+    -cinema-text: #f1f5f9;
+    -cinema-muted: #94a3b8;
+    -fx-background-color: -cinema-bg;
+}
+
+.root.cinema-light {
+    -cinema-bg: #f4f6fa;
+    -cinema-sidebar: #ffffff;
+    -cinema-surface: #ffffff;
+    -cinema-surface-2: #edf1f7;
+    -cinema-border: #d8e0ec;
+    -cinema-text: #0f172a;
+    -cinema-muted: #64748b;
+    -fx-background-color: -cinema-bg;
+}
+
+/* Sidebar */
+.sidebar {
+    -fx-background-color: -cinema-sidebar;
+    -fx-border-color: -cinema-border;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 18 12 16 12;
+}
+
+.brand-mark {
+    -fx-background-color: -cinema-accent;
+    -fx-background-radius: 10;
+    -fx-text-fill: white;
+    -fx-font-weight: 800;
+    -fx-font-size: 18px;
+    -fx-min-width: 36;
+    -fx-min-height: 36;
+    -fx-alignment: center;
+}
+
+.brand-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: 800;
+    -fx-text-fill: -cinema-text;
+}
+
+.brand-subtitle {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -cinema-muted;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -cinema-muted;
+    -fx-alignment: center-left;
+    -fx-padding: 10 14 10 14;
+    -fx-background-radius: 10;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+    -fx-graphic-text-gap: 12;
+}
+
+.nav-button:hover {
+    -fx-background-color: -cinema-surface-2;
+    -fx-text-fill: -cinema-text;
+}
+
+.nav-button.active {
+    -fx-background-color: -cinema-accent;
+    -fx-text-fill: white;
+}
+
+.nav-button.active .ikonli-font-icon {
+    -fx-icon-color: white;
+}
+
+.nav-button .ikonli-font-icon {
+    -fx-icon-color: -cinema-muted;
+    -fx-icon-size: 15;
+}
+
+.nav-button:hover .ikonli-font-icon {
+    -fx-icon-color: -cinema-text;
+}
+
+/* Top bar */
+.topbar {
+    -fx-background-color: -cinema-sidebar;
+    -fx-border-color: -cinema-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 22 12 22;
+}
+
+.page-title {
+    -fx-font-size: 21px;
+    -fx-font-weight: 800;
+    -fx-text-fill: -cinema-text;
+}
+
+.section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cinema-text;
+}
+
+.muted-text {
+    -fx-text-fill: -cinema-muted;
+    -fx-font-size: 12.5px;
+}
+
+/* Surface Cards */
+.card {
+    -fx-background-color: -cinema-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -cinema-border;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 18;
+}
+
+.card-compact {
+    -fx-background-color: -cinema-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -cinema-border;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 14;
+}
+
+.kpi-card {
+    -fx-background-color: -cinema-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -cinema-border;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 18;
+}
+
+.kpi-value {
+    -fx-font-size: 24px;
+    -fx-font-weight: 800;
+    -fx-text-fill: -cinema-text;
+}
+
+.kpi-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -cinema-muted;
+}
+
+/* Buttons */
+.btn-primary {
+    -fx-background-color: -cinema-accent;
+    -fx-text-fill: white;
+    -fx-font-weight: 700;
+    -fx-background-radius: 9;
+    -fx-padding: 9 18 9 18;
+    -fx-cursor: hand;
+}
+
+.btn-primary:hover {
+    -fx-background-color: -cinema-accent-hover;
+}
+
+.btn-primary:disabled {
+    -fx-opacity: 0.5;
+    -fx-cursor: default;
+}
+
+.btn-secondary {
+    -fx-background-color: -cinema-surface-2;
+    -fx-text-fill: -cinema-text;
+    -fx-border-color: -cinema-border;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-font-weight: 600;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.btn-secondary:hover {
+    -fx-border-color: -cinema-muted;
+}
+
+.btn-success {
+    -fx-background-color: #16a34a;
+    -fx-text-fill: white;
+    -fx-font-weight: 700;
+    -fx-background-radius: 9;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.btn-danger {
+    -fx-background-color: #dc2626;
+    -fx-text-fill: white;
+    -fx-font-weight: 700;
+    -fx-background-radius: 9;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.btn-sm {
+    -fx-padding: 5 11 5 11;
+    -fx-font-size: 12px;
+    -fx-background-radius: 7;
+}
+
+/* Movie Poster Cards */
+.movie-card {
+    -fx-background-color: -cinema-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -cinema-border;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 12, 0, 0, 4);
+}
+
+.movie-card:hover {
+    -fx-border-color: -cinema-accent;
+    -fx-effect: dropshadow(gaussian, rgba(229, 57, 70, 0.32), 18, 0, 0, 6);
+    -fx-translate-y: -3;
+}
+
+/* Badges */
+.badge {
+    -fx-background-radius: 6;
+    -fx-padding: 2 8 2 8;
+    -fx-font-size: 11px;
+    -fx-font-weight: 800;
+}
+
+.badge-p { -fx-background-color: #16a34a; -fx-text-fill: white; }
+.badge-k { -fx-background-color: #2563eb; -fx-text-fill: white; }
+.badge-t13 { -fx-background-color: #d97706; -fx-text-fill: white; }
+.badge-t16 { -fx-background-color: #ea580c; -fx-text-fill: white; }
+.badge-t18 { -fx-background-color: #dc2626; -fx-text-fill: white; }
+
+.badge-paid { -fx-background-color: #16a34a; -fx-text-fill: white; }
+.badge-pending { -fx-background-color: #d97706; -fx-text-fill: white; }
+.badge-cancelled { -fx-background-color: #64748b; -fx-text-fill: white; }
+.badge-expired { -fx-background-color: #7c3aed; -fx-text-fill: white; }
+.badge-refunded { -fx-background-color: #0284c7; -fx-text-fill: white; }
+.badge-gold { -fx-background-color: #f5b342; -fx-text-fill: #111827; }
+
+/* Showtime Choice Chip */
+.showtime-chip {
+    -fx-background-color: -cinema-surface-2;
+    -fx-border-color: -cinema-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 10 14 10 14;
+    -fx-cursor: hand;
+}
+
+.showtime-chip:hover {
+    -fx-border-color: -cinema-accent;
+}
+
+.showtime-chip.selected {
+    -fx-background-color: rgba(229, 57, 70, 0.16);
+    -fx-border-color: -cinema-accent;
+    -fx-border-width: 1.5;
+}
+
+/* Seat Map */
+.screen-bar {
+    -fx-background-color: linear-gradient(to bottom, #e53946, rgba(229, 57, 70, 0.15));
+    -fx-background-radius: 8 8 40 40;
+    -fx-text-fill: white;
+    -fx-font-weight: 800;
+    -fx-font-size: 12px;
+    -fx-letter-spacing: 3;
+    -fx-padding: 8 0 8 0;
+    -fx-alignment: center;
+}
+
+.seat-btn {
+    -fx-min-width: 44;
+    -fx-min-height: 36;
+    -fx-max-width: 44;
+    -fx-max-height: 36;
+    -fx-background-radius: 8 8 4 4;
+    -fx-border-radius: 8 8 4 4;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+    -fx-padding: 0;
+}
+
+.seat-available {
+    -fx-background-color: #2c374e;
+    -fx-border-color: #465678;
+    -fx-text-fill: #e2e8f0;
+}
+
+.cinema-light .seat-available {
+    -fx-background-color: #e2e8f0;
+    -fx-border-color: #94a3b8;
+    -fx-text-fill: #1e293b;
+}
+
+.seat-vip {
+    -fx-background-color: #4b3818;
+    -fx-border-color: #f5b342;
+    -fx-border-width: 1.5;
+    -fx-text-fill: #fde68a;
+}
+
+.cinema-light .seat-vip {
+    -fx-background-color: #fef3c7;
+    -fx-border-color: #d97706;
+    -fx-border-width: 1.5;
+    -fx-text-fill: #92400e;
+}
+
+.seat-selected {
+    -fx-background-color: #e53946;
+    -fx-border-color: #ff8a93;
+    -fx-border-width: 1.5;
+    -fx-text-fill: white;
+}
+
+.seat-booked {
+    -fx-background-color: #475569;
+    -fx-border-color: #334155;
+    -fx-text-fill: #94a3b8;
+    -fx-opacity: 0.65;
+    -fx-cursor: default;
+}
+
+.seat-reserved {
+    -fx-background-color: #9a3412;
+    -fx-border-color: #f97316;
+    -fx-text-fill: #ffedd5;
+    -fx-cursor: default;
+}
+
+.seat-broken {
+    -fx-background-color: #1f2937;
+    -fx-border-color: #ef4444;
+    -fx-border-style: dashed;
+    -fx-text-fill: #f87171;
+    -fx-opacity: 0.7;
+    -fx-cursor: default;
+}
+
+.seat-legend-swatch {
+    -fx-min-width: 20;
+    -fx-min-height: 16;
+    -fx-max-width: 20;
+    -fx-max-height: 16;
+    -fx-background-radius: 5 5 3 3;
+    -fx-border-radius: 5 5 3 3;
+    -fx-padding: 0;
+}
+
+/* Form error text */
+.field-error {
+    -fx-text-fill: #f87171;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+}
+
+/* Toast */
+.toast {
+    -fx-background-radius: 10;
+    -fx-padding: 12 18 12 18;
+    -fx-text-fill: white;
+    -fx-font-weight: 700;
+    -fx-font-size: 13px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 14, 0, 0, 4);
+}
+.toast-success { -fx-background-color: #15803d; }
+.toast-error { -fx-background-color: #b91c1c; }
+.toast-info { -fx-background-color: #1d4ed8; }
+.toast-warning { -fx-background-color: #b45309; }
+
+/* Auth hero panel */
+.auth-hero {
+    -fx-background-color: linear-gradient(to bottom right, #1e1024, #0f172a, #2b1118);
+    -fx-padding: 48;
+}
+
+/* ScrollPane clean background */
+.scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+/* Check-in Status Banners */
+.checkin-banner-valid {
+    -fx-background-color: rgba(22, 163, 74, 0.18);
+    -fx-border-color: #22c55e;
+    -fx-border-width: 2;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 20;
+}
+.checkin-banner-warn {
+    -fx-background-color: rgba(245, 158, 11, 0.18);
+    -fx-border-color: #f59e0b;
+    -fx-border-width: 2;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 20;
+}
+.checkin-banner-error {
+    -fx-background-color: rgba(220, 38, 38, 0.18);
+    -fx-border-color: #ef4444;
+    -fx-border-width: 2;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 20;
+}
+
+.countdown-box {
+    -fx-background-color: rgba(245, 158, 11, 0.16);
+    -fx-border-color: #f59e0b;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 10 14 10 14;
+}
+
+.simulated-banner {
+    -fx-background-color: rgba(59, 130, 246, 0.14);
+    -fx-border-color: #3b82f6;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 8 12 8 12;
+}

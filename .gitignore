@@ -1,0 +1,10 @@
+target/
+config.properties
+*.log
+logs/
+dist/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

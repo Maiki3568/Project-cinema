@@ -1,0 +1,95 @@
+package com.cinema.service;
+
+import com.cinema.dao.TicketDAO;
+import com.cinema.model.BookingStatus;
+import com.cinema.model.Ticket;
+import com.cinema.model.User;
+import com.cinema.security.AuthorizationService;
+import com.cinema.util.DataAccessException;
+import com.cinema.util.DatabaseManager;
+import com.cinema.util.FormatUtil;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Ticket check-in service supporting QR scanner keyboard-wedge input.
+ */
+public class CheckInService {
+    public enum CheckInStatus {
+        VALID, ALREADY_USED, WRONG_DATE, CANCELLED, NOT_FOUND
+    }
+
+    public record CheckInResult(CheckInStatus status, String message, Ticket ticket) {}
+
+    private final TicketDAO ticketDAO = new TicketDAO();
+
+    public CheckInResult checkIn(User actor, String rawCode) {
+        AuthorizationService.requireStaffOrAdmin(actor);
+        String code = rawCode == null ? "" : rawCode.trim();
+        if (code.isEmpty()) {
+            return new CheckInResult(CheckInStatus.NOT_FOUND, "Vui lòng nhập hoặc quét mã vé.", null);
+        }
+
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Ticket t = ticketDAO.findByCodeForUpdate(conn, code);
+                if (t == null) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.NOT_FOUND,
+                            "Không tìm thấy vé với mã '" + code + "'.", null);
+                }
+
+                BookingStatus bs = t.getBookingStatus();
+                if (bs == BookingStatus.CANCELLED || bs == BookingStatus.EXPIRED || bs == BookingStatus.REFUNDED) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.CANCELLED,
+                            "Vé đã bị hủy / hoàn tiền / hết hạn (" + bs.getLabel() + ").", t);
+                }
+                if (bs != BookingStatus.PAID) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.CANCELLED,
+                            "Vé chưa được thanh toán (" + bs.getLabel() + ").", t);
+                }
+                if (t.getCheckedInAt() != null) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.ALREADY_USED,
+                            "Vé đã được soát lúc " + FormatUtil.dateTime(t.getCheckedInAt()) + ".", t);
+                }
+
+                LocalDate today = LocalDate.now();
+                LocalDate showDate = t.getShowtimeStart() != null ? t.getShowtimeStart().toLocalDate() : null;
+                if (showDate == null || !showDate.equals(today)) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.WRONG_DATE,
+                            "Vé sai ngày chiếu! Suất chiếu vào ngày " + FormatUtil.date(showDate)
+                                    + " (hôm nay là " + FormatUtil.date(today) + ").", t);
+                }
+
+                LocalDateTime now = LocalDateTime.now();
+                ticketDAO.markCheckedIn(conn, t.getId(), now);
+                t.setCheckedInAt(now);
+                conn.commit();
+
+                return new CheckInResult(CheckInStatus.VALID,
+                        "VÉ HỢP LỆ — Mời khách vào rạp!", t);
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Lỗi khi soát vé: " + e.getMessage(), e);
+        }
+    }
+
+    public List<Ticket> getRecentCheckIns(User actor, int limit) {
+        AuthorizationService.requireStaffOrAdmin(actor);
+        return ticketDAO.findRecentCheckedIn(limit);
+    }
+}

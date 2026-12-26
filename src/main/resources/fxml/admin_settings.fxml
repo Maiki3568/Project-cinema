@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fitToWidth="true">
+    <content>
+        <VBox spacing="16">
+            <padding>
+                <Insets top="20" right="22" bottom="24" left="22"/>
+            </padding>
+
+            <!-- Database Configuration Card -->
+            <VBox spacing="10" styleClass="card">
+                <Label text="Cấu hình cơ sở dữ liệu MySQL" styleClass="section-title"/>
+                <Label text="Các biến môi trường CINEMA_DB_URL, CINEMA_DB_USER, CINEMA_DB_PASSWORD (nếu có) sẽ được ưu tiên khi khởi động." styleClass="muted-text" wrapText="true"/>
+
+                <Label text="JDBC URL"/>
+                <TextField fx:id="urlField" promptText="jdbc:mysql://localhost:3306/cinema_desktop?..."/>
+
+                <HBox spacing="12">
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Tên đăng nhập (User)"/>
+                        <TextField fx:id="userField" promptText="root"/>
+                    </VBox>
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Mật khẩu (Password)"/>
+                        <PasswordField fx:id="passwordField" promptText="Để trống nếu không có mật khẩu"/>
+                    </VBox>
+                </HBox>
+
+                <Label fx:id="dbStatusLabel" wrapText="true" styleClass="muted-text"/>
+
+                <HBox spacing="10">
+                    <Button fx:id="testConnBtn" text="Kiểm tra kết nối" styleClass="btn-secondary"/>
+                    <Button fx:id="saveDbBtn" text="Lưu &amp; kết nối lại" styleClass="btn-primary"/>
+                </HBox>
+            </VBox>
+
+            <!-- Appearance Card -->
+            <VBox spacing="10" styleClass="card">
+                <Label text="Giao diện ứng dụng" styleClass="section-title"/>
+                <Label text="Chuyển đổi giữa chế độ nền tối (mặc định phong cách rạp phim) và chế độ sáng." styleClass="muted-text"/>
+                <HBox spacing="10">
+                    <Button fx:id="darkThemeBtn" text="Giao diện Tối" styleClass="btn-secondary"/>
+                    <Button fx:id="lightThemeBtn" text="Giao diện Sáng" styleClass="btn-secondary"/>
+                </HBox>
+            </VBox>
+
+            <!-- Demo Data Reset Card -->
+            <VBox spacing="10" styleClass="card">
+                <Label text="Quản lý dữ liệu demo" styleClass="section-title"/>
+                <Label text="Thao tác này sẽ xóa toàn bộ dữ liệu hiện tại trong database và nạp lại bộ dữ liệu demo chuẩn tính theo ngày hôm nay (gồm suất demo Cyber Horizon 2099 ngày mai 19:00, mã vé DEMO-CHECKIN, GIAM10, HETHAN và lịch sử 30 ngày)." styleClass="muted-text" wrapText="true"/>
+                <HBox spacing="10">
+                    <Button fx:id="resetDemoBtn" text="Nạp lại dữ liệu demo" styleClass="btn-danger"/>
+                </HBox>
+            </VBox>
+        </VBox>
+    </content>
+</ScrollPane>

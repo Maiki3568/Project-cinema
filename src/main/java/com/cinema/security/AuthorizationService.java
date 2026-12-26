@@ -1,0 +1,54 @@
+package com.cinema.security;
+
+import com.cinema.model.Booking;
+import com.cinema.model.User;
+import com.cinema.model.UserRole;
+import com.cinema.util.AuthorizationException;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+/** Central service-layer authorization checks. Never rely solely on hiding UI buttons. */
+public final class AuthorizationService {
+    private AuthorizationService() {}
+
+    public static User requireLoggedIn(User actor) {
+        if (actor == null) {
+            throw new AuthorizationException("Vui lòng đăng nhập để thực hiện thao tác này.");
+        }
+        if (!actor.isActive()) {
+            throw new AuthorizationException("Tài khoản đã bị khóa.");
+        }
+        return actor;
+    }
+
+    public static void requireRole(User actor, UserRole... allowed) {
+        requireLoggedIn(actor);
+        Set<UserRole> set = EnumSet.noneOf(UserRole.class);
+        for (UserRole r : allowed) set.add(r);
+        if (!set.contains(actor.getRole())) {
+            throw new AuthorizationException("Bạn không có quyền thực hiện thao tác này.");
+        }
+    }
+
+    public static void requireAdmin(User actor) {
+        requireRole(actor, UserRole.ADMIN);
+    }
+
+    public static void requireStaffOrAdmin(User actor) {
+        requireRole(actor, UserRole.STAFF, UserRole.ADMIN);
+    }
+
+    public static void requireBookingAccess(User actor, Booking booking) {
+        requireLoggedIn(actor);
+        if (booking == null) {
+            throw new AuthorizationException("Không tìm thấy đơn đặt vé.");
+        }
+        if (actor.getRole() == UserRole.ADMIN || actor.getRole() == UserRole.STAFF) {
+            return;
+        }
+        if (booking.getUserId() == null || booking.getUserId() != actor.getId()) {
+            throw new AuthorizationException("Bạn không có quyền truy cập đơn đặt vé của người khác.");
+        }
+    }
+}
