@@ -125,7 +125,7 @@ public class DatabaseSeedService {
                 int adminId = insertUser(conn, "admin", "admin@cinema.local", "admin1234", "Quản Trị Viên", "0900000001", "ADMIN");
                 int staff1UserId = insertUser(conn, "staff1", "staff1@cinema.local", "staff1234", "Nguyễn Minh Quân", "0900000002", "STAFF");
                 int cust1Id = insertUser(conn, "customer1", "customer1@cinema.local", "user1234", "Trần Thu Hà", "0901234567", "CUSTOMER");
-                int cust2Id = insertUser(conn, "customer2", "customer2@cinema.local", "user1234", "Lê Hoàng Nam", "0909876543", "VIP_CUSTOMER");
+                int cust2Id = insertUser(conn, "customer2", "customer2@cinema.local", "user1234", "Lê Hoàng Nam", "0909876543", "CUSTOMER");
 
                 // 6. Staff profile linked to staff1
                 int staff1Id = insertStaff(conn, staff1UserId, centralId, "Nguyễn Minh Quân", "staff1@cinema.local", "0900000002", "Thu ngân");

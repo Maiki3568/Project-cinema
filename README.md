@@ -6,7 +6,7 @@
 
 Dự án được tái thiết kế hoàn toàn từ bản web cũ (Java Servlet + Tomcat) thành ứng dụng desktop gốc trong thư mục `cinema-desktop/` (bản web cũ trong `cinema-booking-system/` được giữ nguyên không chỉnh sửa). Toàn bộ thao tác dữ liệu chạy bất đồng bộ ở luồng nền (`AsyncTask`), transaction và kiểm tra phân quyền đặt ở tầng **Service** (không chỉ ẩn nút ở UI), xử lý lỗi rõ ràng và hỗ trợ đầy đủ tiếng Việt có dấu.
 
-### Tính năng chính cho Khách hàng (`CUSTOMER` / `VIP_CUSTOMER`)
+### Tính năng chính cho Khách hàng (`CUSTOMER`)
 - **Xác thực & Tài khoản:** Đăng nhập, đăng ký tài khoản mới (tên đăng nhập ≥ 5 ký tự, mật khẩu 8–100 ký tự, email hợp lệ và không trùng, băm mật khẩu bằng **PBKDF2**), sửa hồ sơ, đổi mật khẩu, đăng xuất.
 - **Khám phá phim & Lịch chiếu:** Lưới poster sắc nét (8 ảnh poster gốc đóng gói sẵn offline, không cần internet); tìm theo tên; lọc theo thể loại, phân loại độ tuổi (`P`, `K`, `T13`, `T16`, `T18`) và ngày chiếu; xem chi tiết phim, điểm sao trung bình, đánh giá của khán giả; chọn ngày → rạp → suất chiếu (hiển thị đầy đủ ngày, giờ, rạp, phòng, loại màn hình, giá cơ bản và số ghế trống).
 - **Luồng đặt vé & Thanh toán trọn vẹn:**
@@ -33,7 +33,7 @@ Dự án được tái thiết kế hoàn toàn từ bản web cũ (Java Servlet
   - **Bắp nước:** Quản lý danh mục món, size, đơn giá, tồn kho.
   - **Khuyến mãi:** Mã giảm giá, phần trăm (1–100%), ngày hết hạn, bật/tắt.
   - **Nhân viên:** Hồ sơ nhân viên, rạp làm việc, tùy chọn tạo kèm tài khoản đăng nhập `STAFF`.
-  - **Người dùng:** Tìm kiếm, lọc vai trò, đổi vai trò (`CUSTOMER`, `VIP_CUSTOMER`, `STAFF`, `ADMIN`), khóa/mở tài khoản, đặt lại mật khẩu.
+  - **Người dùng:** Tìm kiếm, lọc vai trò, đổi vai trò (`CUSTOMER`, `STAFF`, `ADMIN`), khóa/mở tài khoản, đặt lại mật khẩu.
   - **Đơn vé & thanh toán:** Lọc theo ngày/trạng thái/từ khóa, xem chi tiết, in vé PDF, hủy/hoàn tiền.
   - **Đánh giá:** Lọc theo phim/trạng thái, ẩn/hiện nhận xét của khách hàng.
 - **Báo cáo & Xuất file:** Doanh thu **Theo ngày**, **Theo phim (tiền vé)**, **Theo rạp (tiền vé)**; xuất **Excel (`.xlsx`)** nhiều sheet qua Apache POI và **PDF (`.pdf`)** tiếng Việt qua OpenPDF.
@@ -166,7 +166,7 @@ target\dist\CinemaDesktop\CinemaDesktop.exe
 | **Quản trị viên (`ADMIN`)** | `admin` | `admin1234` | Toàn quyền quản trị danh mục, suất chiếu, sơ đồ ghế, báo cáo Excel/PDF và cài đặt |
 | **Nhân viên quầy (`STAFF`)** | `staff1` | `staff1234` | Liên kết hồ sơ nhân viên tại `Cinema Central`; bán vé tại quầy, soát vé, tra cứu đơn |
 | **Khách hàng (`CUSTOMER`)** | `customer1` | `user1234` | Có 1 đơn đã thanh toán *The Grand Adventure* hôm qua (để test đánh giá) và vé `DEMO-CHECKIN` hôm nay |
-| **Khách hàng VIP (`VIP_CUSTOMER`)** | `customer2` | `user1234` | Quyền sử dụng tương đương khách hàng |
+| **Khách hàng (`CUSTOMER`)** | `customer2` | `user1234` | Tài khoản khách hàng thứ hai (dùng kiểm thử phân quyền, tranh chấp ghế) |
 
 > Màn hình đăng nhập tích hợp sẵn 3 nút điền nhanh: **Khách**, **Nhân viên**, **Admin**.
 

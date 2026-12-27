@@ -61,7 +61,7 @@ public class AuthView {
         Label h1 = new Label("• Quản trị viên:  admin / admin1234");
         Label h2 = new Label("• Nhân viên quầy: staff1 / staff1234");
         Label h3 = new Label("• Khách hàng:     customer1 / user1234");
-        Label h4 = new Label("• Khách hàng VIP: customer2 / user1234");
+        Label h4 = new Label("• Khách hàng 2:   customer2 / user1234");
         for (Label l : new Label[]{h1, h2, h3, h4}) {
             l.setStyle("-fx-text-fill: #e2e8f0; -fx-font-family: Consolas, monospace; -fx-font-size: 12.5px;");
         }

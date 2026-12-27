@@ -96,7 +96,6 @@ public class AdminUsersView {
                 String cls = switch (r) {
                     case ADMIN -> "badge-t18";
                     case STAFF -> "badge-k";
-                    case VIP_CUSTOMER -> "badge-gold";
                     default -> "badge-paid";
                 };
                 badge.getStyleClass().addAll("badge", cls);

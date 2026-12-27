@@ -612,21 +612,21 @@ class AdminEditFormsGuiUiTest {
         waitForReload(250);
         assertEquals(before, queryRow("SELECT * FROM users WHERE username = 'customer2'"));
 
-        // (b1) Change ONLY role -> CUSTOMER
+        // (b1) Change ONLY role -> STAFF
         clickById("#userRoleBtn-customer2");
         Stage rd2 = waitForModal("Đổi vai trò — customer2", 8_000);
         Platform.runLater(() -> {
             @SuppressWarnings("unchecked")
             ComboBox<UserRole> cb = lookupInWin(rd2, "#userRoleCombo");
-            cb.setValue(UserRole.CUSTOMER);
+            cb.setValue(UserRole.STAFF);
             cb.fireEvent(new ActionEvent());
         });
         WaitForAsyncUtils.waitForFxEvents();
         clickInWin(rd2, "#userRoleSaveBtn");
         waitUntil(() -> !rd2.isShowing(), 8_000, "Role dialog 2 closed");
-        waitUntil(() -> "CUSTOMER".equals(queryRow("SELECT role FROM users WHERE username = 'customer2'").get("role")),
+        waitUntil(() -> "STAFF".equals(queryRow("SELECT role FROM users WHERE username = 'customer2'").get("role")),
                 8_000, "customer2 role updated");
-        assertOnlyChanged(before, queryRow("SELECT * FROM users WHERE username = 'customer2'"), "role", "CUSTOMER");
+        assertOnlyChanged(before, queryRow("SELECT * FROM users WHERE username = 'customer2'"), "role", "STAFF");
 
         // (b2) Reset password -> ONLY password_hash changes
         Map<String, Object> beforePw = queryRow("SELECT * FROM users WHERE username = 'customer2'");

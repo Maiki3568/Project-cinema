@@ -146,7 +146,7 @@ public class MainShellView {
             addNav("Tài khoản", FontAwesomeSolid.USER_CIRCLE, () -> new AccountView(user, this::refreshUser, onLogout).getRoot());
             defaultMenu = "Bán vé tại quầy";
         } else {
-            // CUSTOMER and VIP_CUSTOMER
+            // CUSTOMER
             addNav("Phim", FontAwesomeSolid.FILM, () -> new MoviesView(user, this::showSubView).getRoot());
             addNav("Vé của tôi", FontAwesomeSolid.TICKET_ALT, () -> new MyBookingsView(user).getRoot());
             addNav("Tài khoản", FontAwesomeSolid.USER_CIRCLE, () -> new AccountView(user, this::refreshUser, onLogout).getRoot());

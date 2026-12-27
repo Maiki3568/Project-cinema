@@ -2,7 +2,6 @@ package com.cinema.model;
 
 public enum UserRole {
     CUSTOMER("Khách hàng"),
-    VIP_CUSTOMER("Khách hàng VIP"),
     STAFF("Nhân viên quầy"),
     ADMIN("Quản trị viên");
 
