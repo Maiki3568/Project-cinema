@@ -25,7 +25,8 @@ public class BookingDAO extends BaseDAO {
               (SELECT GROUP_CONCAT(CONCAT(se.row_label, se.seat_number) ORDER BY se.row_label, se.seat_number SEPARATOR ', ')
                FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN seats se ON se.id = ss.seat_id WHERE t.booking_id = b.id) AS seat_summary,
               (SELECT pay.method FROM payments pay WHERE pay.booking_id = b.id ORDER BY pay.id DESC LIMIT 1) AS payment_method,
-              (SELECT pay.transaction_id FROM payments pay WHERE pay.booking_id = b.id ORDER BY pay.id DESC LIMIT 1) AS transaction_id
+              (SELECT pay.transaction_id FROM payments pay WHERE pay.booking_id = b.id ORDER BY pay.id DESC LIMIT 1) AS transaction_id,
+              CASE WHEN b.expires_at IS NULL THEN 0 ELSE GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.expires_at)) END AS remaining_seconds
             FROM bookings b
             LEFT JOIN users u ON u.id = b.user_id
             LEFT JOIN staff s ON s.id = b.staff_id
@@ -39,7 +40,8 @@ public class BookingDAO extends BaseDAO {
     public Booking findByIdForUpdate(Connection conn, int id) throws SQLException {
         return queryOne(conn, "SELECT b.*, NULL AS username, NULL AS staff_name, NULL AS promotion_code, "
                 + "NULL AS showtime_id, NULL AS showtime_start, NULL AS movie_id, NULL AS movie_title, "
-                + "NULL AS theater_name, NULL AS cinema_name, NULL AS seat_summary, NULL AS payment_method, NULL AS transaction_id "
+                + "NULL AS theater_name, NULL AS cinema_name, NULL AS seat_summary, NULL AS payment_method, NULL AS transaction_id, "
+                + "CASE WHEN b.expires_at IS NULL THEN 0 ELSE GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.expires_at)) END AS remaining_seconds "
                 + "FROM bookings b WHERE b.id = ? FOR UPDATE", this::mapRow, id);
     }
 
@@ -86,6 +88,38 @@ public class BookingDAO extends BaseDAO {
                 """, rs -> rs.getInt(1));
     }
 
+    public int insertPendingWithDbClock(Connection conn, Booking b, int holdMinutes) throws SQLException {
+        int id = insertAndGetId(conn, """
+                INSERT INTO bookings (booking_code, ticket_subtotal, discount_amount, food_subtotal, total_amount,
+                  payment_status, booked_at, expires_at, staff_id, promotion_id, user_id, customer_name, customer_phone)
+                VALUES (?, ?, ?, ?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL ? MINUTE), ?, ?, ?, ?, ?)
+                """,
+                b.getBookingCode(), b.getTicketSubtotal(), b.getDiscountAmount(), b.getFoodSubtotal(), b.getTotalAmount(),
+                b.getPaymentStatus().name(), holdMinutes,
+                b.getStaffId(), b.getPromotionId(), b.getUserId(), b.getCustomerName(), b.getCustomerPhone());
+        b.setId(id);
+        return id;
+    }
+
+    public int insertPaidWithDbClock(Connection conn, Booking b) throws SQLException {
+        int id = insertAndGetId(conn, """
+                INSERT INTO bookings (booking_code, ticket_subtotal, discount_amount, food_subtotal, total_amount,
+                  payment_status, booked_at, expires_at, staff_id, promotion_id, user_id, customer_name, customer_phone)
+                VALUES (?, ?, ?, ?, ?, 'PAID', NOW(), NULL, ?, ?, ?, ?, ?)
+                """,
+                b.getBookingCode(), b.getTicketSubtotal(), b.getDiscountAmount(), b.getFoodSubtotal(), b.getTotalAmount(),
+                b.getStaffId(), b.getPromotionId(), b.getUserId(), b.getCustomerName(), b.getCustomerPhone());
+        b.setId(id);
+        return id;
+    }
+
+    public boolean isExpired(Connection conn, int bookingId) throws SQLException {
+        Integer expired = queryOne(conn,
+                "SELECT CASE WHEN expires_at IS NOT NULL AND expires_at < NOW() THEN 1 ELSE 0 END FROM bookings WHERE id = ?",
+                rs -> rs.getInt(1), bookingId);
+        return expired != null && expired == 1;
+    }
+
     public int insert(Connection conn, Booking b) throws SQLException {
         int id = insertAndGetId(conn, """
                 INSERT INTO bookings (booking_code, ticket_subtotal, discount_amount, food_subtotal, total_amount,
@@ -102,6 +136,15 @@ public class BookingDAO extends BaseDAO {
     public boolean updateStatus(Connection conn, int bookingId, BookingStatus status) throws SQLException {
         return executeUpdate(conn, "UPDATE bookings SET payment_status = ? WHERE id = ?",
                 status.name(), bookingId) > 0;
+    }
+
+    public Integer findShowtimeIdByBooking(Connection conn, int bookingId) throws SQLException {
+        return queryOne(conn, """
+                SELECT ss.showtime_id FROM tickets t
+                JOIN showtime_seats ss ON ss.id = t.showtime_seat_id
+                WHERE t.booking_id = ?
+                LIMIT 1
+                """, rs -> rs.getInt(1), bookingId);
     }
 
     public boolean updateStatusIfCurrent(Connection conn, int bookingId, BookingStatus expected, BookingStatus target) throws SQLException {
@@ -137,6 +180,7 @@ public class BookingDAO extends BaseDAO {
         b.setSeatSummary(rs.getString("seat_summary"));
         b.setPaymentMethod(rs.getString("payment_method"));
         b.setTransactionId(rs.getString("transaction_id"));
+        b.setRemainingSeconds(rs.getLong("remaining_seconds"));
         return b;
     }
 }

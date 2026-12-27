@@ -14,12 +14,22 @@ public class PaymentDAO extends BaseDAO {
     }
 
     public int insert(Connection conn, Payment p) throws SQLException {
-        int id = insertAndGetId(conn, """
-                INSERT INTO payments (booking_id, amount, method, transaction_id, cash_received, change_amount, payment_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                p.getBookingId(), p.getAmount(), p.getMethod().name(),
-                p.getTransactionId(), p.getCashReceived(), p.getChangeAmount(), p.getPaymentDate());
+        int id;
+        if (p.getPaymentDate() == null) {
+            id = insertAndGetId(conn, """
+                    INSERT INTO payments (booking_id, amount, method, transaction_id, cash_received, change_amount, payment_date)
+                    VALUES (?, ?, ?, ?, ?, ?, NOW())
+                    """,
+                    p.getBookingId(), p.getAmount(), p.getMethod().name(),
+                    p.getTransactionId(), p.getCashReceived(), p.getChangeAmount());
+        } else {
+            id = insertAndGetId(conn, """
+                    INSERT INTO payments (booking_id, amount, method, transaction_id, cash_received, change_amount, payment_date)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    p.getBookingId(), p.getAmount(), p.getMethod().name(),
+                    p.getTransactionId(), p.getCashReceived(), p.getChangeAmount(), p.getPaymentDate());
+        }
         p.setId(id);
         return id;
     }

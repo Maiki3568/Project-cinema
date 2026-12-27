@@ -135,7 +135,9 @@ public class OrderLookupView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 Booking b = getTableView().getItems().get(getIndex());
-                boolean canCancel = b.getPaymentStatus() == BookingStatus.PENDING || b.getPaymentStatus() == BookingStatus.PAID;
+                boolean isPaid = b.getPaymentStatus() == BookingStatus.PAID;
+                viewBtn.setText(isPaid ? "In vé / PDF" : "Chi tiết");
+                boolean canCancel = b.getPaymentStatus() == BookingStatus.PENDING || isPaid;
                 refundBtn.setDisable(!canCancel);
                 setGraphic(box);
             }

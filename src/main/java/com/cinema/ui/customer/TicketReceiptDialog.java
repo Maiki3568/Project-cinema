@@ -69,7 +69,8 @@ public final class TicketReceiptDialog {
 
         content.getChildren().addAll(head, meta);
 
-        // Tickets + QR
+        // Tickets + QR (only PAID bookings get QR codes and PDF export)
+        boolean isPaid = booking.getPaymentStatus() == com.cinema.model.BookingStatus.PAID;
         Label tkHead = new Label("Danh sách vé (" + booking.getTickets().size() + ")");
         tkHead.getStyleClass().add("section-title");
         content.getChildren().add(tkHead);
@@ -79,9 +80,19 @@ public final class TicketReceiptDialog {
             row.getStyleClass().add("card-compact");
             row.setAlignment(Pos.CENTER_LEFT);
 
-            ImageView qrView = new ImageView(QrCodeUtil.toFxImage(tk.getTicketCode(), 110));
-            qrView.setFitWidth(96);
-            qrView.setFitHeight(96);
+            if (isPaid) {
+                ImageView qrView = new ImageView(QrCodeUtil.toFxImage(tk.getTicketCode(), 110));
+                qrView.setId("ticketQr-" + tk.getTicketCode());
+                qrView.setFitWidth(96);
+                qrView.setFitHeight(96);
+                row.getChildren().add(qrView);
+            } else {
+                Label noQr = new Label("Không có\nmã QR");
+                noQr.setId("ticketNoQr-" + tk.getTicketCode());
+                noQr.getStyleClass().add("muted-text");
+                noQr.setStyle("-fx-min-width: 96; -fx-alignment: center; -fx-text-alignment: center;");
+                row.getChildren().add(noQr);
+            }
 
             VBox info = new VBox(4);
             Label seatLbl = new Label("Ghế " + tk.getSeatLabel() + " • " + tk.getSeatType().getLabel()
@@ -92,11 +103,11 @@ public final class TicketReceiptDialog {
             Label priceLbl = new Label("Giá: " + FormatUtil.money(tk.getPrice()));
             Label ciLbl = new Label(tk.getCheckedInAt() != null
                     ? "Đã soát cổng lúc: " + FormatUtil.dateTime(tk.getCheckedInAt())
-                    : "Chưa soát cổng");
+                    : (isPaid ? "Chưa soát cổng" : "Vé chưa thanh toán hoặc không còn hiệu lực"));
             ciLbl.getStyleClass().add("muted-text");
             info.getChildren().addAll(seatLbl, codeLbl, priceLbl, ciLbl);
 
-            row.getChildren().addAll(qrView, info);
+            row.getChildren().add(info);
             content.getChildren().add(row);
         }
 
@@ -144,12 +155,18 @@ public final class TicketReceiptDialog {
         content.getChildren().add(sum);
 
         // Actions
-        Button pdfBtn = UiHelper.primaryBtn("Lưu vé PDF", FontAwesomeSolid.FILE_PDF);
-        pdfBtn.setOnAction(e -> exportPdfWithChooser(dialog, booking));
         Button closeBtn = UiHelper.secondaryBtn("Đóng", null);
+        closeBtn.setId("ticketCloseBtn");
         closeBtn.setOnAction(e -> dialog.close());
-        HBox actions = new HBox(10, pdfBtn, closeBtn);
+        HBox actions = new HBox(10);
         actions.setAlignment(Pos.CENTER_RIGHT);
+        if (isPaid) {
+            Button pdfBtn = UiHelper.primaryBtn("Lưu vé PDF", FontAwesomeSolid.FILE_PDF);
+            pdfBtn.setId("ticketSavePdfBtn");
+            pdfBtn.setOnAction(e -> exportPdfWithChooser(dialog, booking));
+            actions.getChildren().add(pdfBtn);
+        }
+        actions.getChildren().add(closeBtn);
         content.getChildren().add(actions);
 
         ScrollPane spRoot = new ScrollPane(content);
@@ -164,6 +181,10 @@ public final class TicketReceiptDialog {
     }
 
     public static void exportPdfWithChooser(Window owner, Booking booking) {
+        if (booking.getPaymentStatus() != com.cinema.model.BookingStatus.PAID) {
+            UiHelper.toastWarning("Chỉ đơn đã thanh toán (PAID) mới được xuất vé PDF.");
+            return;
+        }
         FileChooser fc = new FileChooser();
         fc.setTitle("Lưu vé xem phim PDF");
         fc.setInitialFileName("ve-" + booking.getBookingCode() + ".pdf");

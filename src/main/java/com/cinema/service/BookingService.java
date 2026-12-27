@@ -142,10 +142,10 @@ public class BookingService {
             conn.setAutoCommit(false);
             try {
                 Showtime showtime = showtimeDAO.findById(conn, showtimeId);
-                if (showtime == null || !showtime.isActive()) {
-                    throw new ValidationException("Suất chiếu không tồn tại hoặc đã ngừng chiếu.");
+                if (showtime == null || !showtime.isActive() || !showtimeDAO.isFullyActive(conn, showtimeId)) {
+                    throw new ValidationException("Suất chiếu không tồn tại hoặc phim/phòng/rạp đã ngừng hoạt động.");
                 }
-                if (showtime.hasStarted()) {
+                if (showtimeDAO.hasStarted(conn, showtimeId)) {
                     throw new ValidationException("Không thể đặt vé cho suất chiếu đã bắt đầu.");
                 }
 
@@ -219,10 +219,10 @@ public class BookingService {
                     preparedTickets.add(tk);
                 }
 
+                LocalDate dbToday = showtimeDAO.getDbNow(conn).toLocalDate();
                 PricingService.PriceBreakdown breakdown = PricingService.calculateTotal(
-                        ticketPrices, promo, foodLines, LocalDate.now());
+                        ticketPrices, promo, foodLines, dbToday);
 
-                LocalDateTime now = LocalDateTime.now();
                 Booking booking = new Booking();
                 booking.setBookingCode(generateBookingCode());
                 booking.setTicketSubtotal(breakdown.ticketSubtotal());
@@ -230,8 +230,6 @@ public class BookingService {
                 booking.setFoodSubtotal(breakdown.foodSubtotal());
                 booking.setTotalAmount(breakdown.totalAmount());
                 booking.setPaymentStatus(BookingStatus.PENDING);
-                booking.setBookedAt(now);
-                booking.setExpiresAt(now.plusMinutes(HOLD_MINUTES));
                 booking.setPromotionId(promo != null ? promo.getId() : null);
                 if (isCounterSale) {
                     booking.setUserId(null);
@@ -242,7 +240,7 @@ public class BookingService {
                     booking.setUserId(actor.getId());
                 }
 
-                int bookingId = bookingDAO.insert(conn, booking);
+                int bookingId = bookingDAO.insertPendingWithDbClock(conn, booking, HOLD_MINUTES);
                 for (Ticket tk : preparedTickets) {
                     tk.setBookingId(bookingId);
                     ticketDAO.insert(conn, tk);
@@ -270,6 +268,170 @@ public class BookingService {
     }
 
     /**
+     * Atomic single-transaction counter POS sale: holds seats, decrements food stock,
+     * validates payment (including CASH received >= total), records booking as PAID,
+     * tickets, food orders, and payment. Any failure rolls back the entire transaction.
+     */
+    public Booking createAndPayCounterSale(User actor, int showtimeId, List<SeatSelection> seatSelections,
+                                           List<FoodSelection> foodSelections, String promoCode,
+                                           String customerName, String customerPhone,
+                                           PaymentMethod method, BigDecimal cashReceived) {
+        AuthorizationService.requireStaffOrAdmin(actor);
+        if (method == null) throw new ValidationException("Vui lòng chọn phương thức thanh toán.");
+        if (seatSelections == null || seatSelections.isEmpty()) {
+            throw new ValidationException("Vui lòng chọn ít nhất một ghế.");
+        }
+
+        expireOverdueBookings();
+
+        List<Integer> requestedSeatIds = seatSelections.stream().map(SeatSelection::seatId).distinct().toList();
+        if (requestedSeatIds.size() != seatSelections.size()) {
+            throw new ValidationException("Danh sách ghế bị trùng lặp.");
+        }
+        Map<Integer, TicketType> typeBySeatId = seatSelections.stream()
+                .collect(Collectors.toMap(SeatSelection::seatId, s -> s.ticketType() != null ? s.ticketType() : TicketType.ADULT));
+
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Showtime showtime = showtimeDAO.findById(conn, showtimeId);
+                if (showtime == null || !showtime.isActive() || !showtimeDAO.isFullyActive(conn, showtimeId)) {
+                    throw new ValidationException("Suất chiếu không tồn tại hoặc phim/phòng/rạp đã ngừng hoạt động.");
+                }
+                if (showtimeDAO.hasStarted(conn, showtimeId)) {
+                    throw new ValidationException("Không thể bán vé cho suất chiếu đã bắt đầu.");
+                }
+
+                List<ShowtimeSeat> lockedSeats = showtimeSeatDAO.findByIdsForUpdate(conn, showtimeId, requestedSeatIds);
+                if (lockedSeats.size() != requestedSeatIds.size()) {
+                    throw new ConflictException("Một số ghế không tồn tại cho suất chiếu này.");
+                }
+                for (ShowtimeSeat ss : lockedSeats) {
+                    if (ss.isBroken() || ss.getStatus() == ShowtimeSeat.Status.UNDER_REPAIR) {
+                        throw new ConflictException("Ghế " + ss.getSeatLabel() + " đang hỏng/bảo trì, vui lòng chọn ghế khác.");
+                    }
+                    if (ss.getStatus() != ShowtimeSeat.Status.AVAILABLE) {
+                        throw new ConflictException("Ghế " + ss.getSeatLabel() + " đã có người giữ hoặc đã bán. Sơ đồ sẽ tự tải lại.");
+                    }
+                }
+
+                List<Integer> ssIds = lockedSeats.stream().map(ShowtimeSeat::getId).toList();
+                if (!showtimeSeatDAO.markStatusIfCurrent(conn, ssIds, ShowtimeSeat.Status.AVAILABLE, ShowtimeSeat.Status.BOOKED)) {
+                    throw new ConflictException("Ghế vừa được người khác chọn. Sơ đồ sẽ tự tải lại.");
+                }
+
+                Promotion promo = null;
+                if (promoCode != null && !promoCode.isBlank()) {
+                    promo = promotionDAO.findByCode(conn, promoCode);
+                    if (promo == null || !promo.isValidOn(showtimeDAO.getDbNow(conn).toLocalDate())) {
+                        throw new ValidationException("Mã khuyến mãi không hợp lệ hoặc đã hết hạn.");
+                    }
+                }
+
+                List<FoodOrder> preparedFood = new ArrayList<>();
+                List<PricingService.FoodLine> foodLines = new ArrayList<>();
+                if (foodSelections != null) {
+                    List<FoodSelection> sortedFood = foodSelections.stream()
+                            .filter(f -> f.quantity() > 0)
+                            .sorted(Comparator.comparingInt(FoodSelection::foodItemId))
+                            .toList();
+                    for (FoodSelection fs : sortedFood) {
+                        FoodItem fi = foodDAO.findItemByIdForUpdate(conn, fs.foodItemId());
+                        if (fi == null || !fi.isActive() || !fi.isFoodAvailable()) {
+                            throw new ValidationException("Món bắp nước đã chọn hiện ngừng bán.");
+                        }
+                        if (!foodDAO.decrementStock(conn, fi.getId(), fs.quantity())) {
+                            throw new ConflictException("Món '" + fi.getDisplayName() + "' không đủ tồn kho (còn " + fi.getStockQuantity() + ").");
+                        }
+                        FoodOrder fo = new FoodOrder();
+                        fo.setFoodItemId(fi.getId());
+                        fo.setQuantity(fs.quantity());
+                        fo.setPriceAtBooking(fi.getPrice());
+                        preparedFood.add(fo);
+                        foodLines.add(new PricingService.FoodLine(fi.getPrice(), fs.quantity()));
+                    }
+                }
+
+                List<BigDecimal> ticketPrices = new ArrayList<>();
+                List<Ticket> preparedTickets = new ArrayList<>();
+                for (ShowtimeSeat ss : lockedSeats) {
+                    TicketType tt = typeBySeatId.getOrDefault(ss.getSeatId(), TicketType.ADULT);
+                    BigDecimal price = PricingService.calculateTicketPrice(ss, tt);
+                    ticketPrices.add(price);
+
+                    Ticket tk = new Ticket();
+                    tk.setTicketCode(generateTicketCode());
+                    tk.setShowtimeSeatId(ss.getId());
+                    tk.setTicketType(tt);
+                    tk.setPrice(price);
+                    preparedTickets.add(tk);
+                }
+
+                LocalDate dbToday = showtimeDAO.getDbNow(conn).toLocalDate();
+                PricingService.PriceBreakdown breakdown = PricingService.calculateTotal(
+                        ticketPrices, promo, foodLines, dbToday);
+
+                BigDecimal change = null;
+                BigDecimal received = null;
+                if (method == PaymentMethod.CASH) {
+                    if (cashReceived == null || cashReceived.compareTo(breakdown.totalAmount()) < 0) {
+                        throw new ValidationException("Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền đơn hàng.");
+                    }
+                    received = cashReceived;
+                    change = cashReceived.subtract(breakdown.totalAmount());
+                }
+
+                Booking booking = new Booking();
+                booking.setBookingCode(generateBookingCode());
+                booking.setTicketSubtotal(breakdown.ticketSubtotal());
+                booking.setDiscountAmount(breakdown.discountAmount());
+                booking.setFoodSubtotal(breakdown.foodSubtotal());
+                booking.setTotalAmount(breakdown.totalAmount());
+                booking.setPaymentStatus(BookingStatus.PAID);
+                booking.setPromotionId(promo != null ? promo.getId() : null);
+                booking.setUserId(null);
+                booking.setStaffId(actor.getStaffId());
+                booking.setCustomerName(customerName != null && !customerName.isBlank() ? customerName.trim() : null);
+                booking.setCustomerPhone(customerPhone != null && !customerPhone.isBlank() ? customerPhone.trim() : null);
+
+                int bookingId = bookingDAO.insertPaidWithDbClock(conn, booking);
+                for (Ticket tk : preparedTickets) {
+                    tk.setBookingId(bookingId);
+                    ticketDAO.insert(conn, tk);
+                }
+                for (FoodOrder fo : preparedFood) {
+                    fo.setBookingId(bookingId);
+                    foodDAO.insertFoodOrder(conn, fo);
+                }
+
+                Payment payment = new Payment();
+                payment.setBookingId(bookingId);
+                payment.setAmount(booking.getTotalAmount());
+                payment.setMethod(method);
+                payment.setTransactionId((method.isSimulated() ? "SIM-" : "CASH-") + generateShortToken(10));
+                payment.setCashReceived(received);
+                payment.setChangeAmount(change);
+                payment.setPaymentDate(null);
+                paymentDAO.insert(conn, payment);
+
+                conn.commit();
+                return getBookingDetail(actor, bookingId);
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            log.error("Lỗi bán vé tại quầy", e);
+            throw new DataAccessException("Không thể bán vé tại quầy: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * Completes payment inside a single transaction with row locking (fixes legacy bug #10).
      * CASH is restricted to STAFF / ADMIN counter sales only.
      */
@@ -293,10 +455,24 @@ public class BookingService {
                 if (b.getPaymentStatus() != BookingStatus.PENDING) {
                     throw new ConflictException("Không thể thanh toán đơn đang ở trạng thái: " + b.getPaymentStatus().getLabel());
                 }
-                if (b.getExpiresAt() != null && b.getExpiresAt().isBefore(LocalDateTime.now())) {
+                if (bookingDAO.isExpired(conn, bookingId)) {
                     releaseBookingResources(conn, bookingId, BookingStatus.EXPIRED);
                     conn.commit();
                     throw new ConflictException("Thời gian giữ ghế đã hết hạn. Vui lòng đặt lại.");
+                }
+                Integer showtimeId = bookingDAO.findShowtimeIdByBooking(conn, bookingId);
+                if (showtimeId != null) {
+                    Showtime st = showtimeDAO.findById(conn, showtimeId);
+                    if (st == null || !st.isActive() || !showtimeDAO.isFullyActive(conn, showtimeId)) {
+                        releaseBookingResources(conn, bookingId, BookingStatus.EXPIRED);
+                        conn.commit();
+                        throw new ConflictException("Suất chiếu đã ngừng hoạt động. Đơn giữ ghế đã được giải phóng.");
+                    }
+                    if (showtimeDAO.hasStarted(conn, showtimeId)) {
+                        releaseBookingResources(conn, bookingId, BookingStatus.EXPIRED);
+                        conn.commit();
+                        throw new ConflictException("Suất chiếu đã bắt đầu. Đơn giữ ghế đã được giải phóng.");
+                    }
                 }
 
                 BigDecimal change = null;
@@ -321,7 +497,7 @@ public class BookingService {
                 payment.setTransactionId((method.isSimulated() ? "SIM-" : "CASH-") + generateShortToken(10));
                 payment.setCashReceived(received);
                 payment.setChangeAmount(change);
-                payment.setPaymentDate(LocalDateTime.now());
+                payment.setPaymentDate(null);
                 paymentDAO.insert(conn, payment);
 
                 conn.commit();
@@ -365,7 +541,8 @@ public class BookingService {
                             }
                         }
                         LocalDateTime showStart = tickets.get(0).getShowtimeStart();
-                        if (showStart != null && showStart.isBefore(LocalDateTime.now().plusHours(REFUND_CUTOFF_HOURS))) {
+                        LocalDateTime dbNow = showtimeDAO.getDbNow(conn);
+                        if (showStart != null && showStart.isBefore(dbNow.plusHours(REFUND_CUTOFF_HOURS))) {
                             throw new ConflictException("Chỉ có thể hủy/hoàn vé đã thanh toán trước giờ chiếu ít nhất "
                                     + REFUND_CUTOFF_HOURS + " giờ.");
                         }

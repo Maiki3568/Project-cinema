@@ -83,6 +83,7 @@ public class MainShellView {
         });
 
         Button logoutBtn = UiHelper.secondaryBtn("Đăng xuất", FontAwesomeSolid.SIGN_OUT_ALT);
+        logoutBtn.setId("sidebarLogoutBtn");
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
         logoutBtn.setOnAction(e -> onLogout.run());
 
@@ -157,6 +158,7 @@ public class MainShellView {
 
     private void addNav(String label, FontAwesomeSolid iconType, Supplier<Node> factory) {
         Button btn = new Button(label);
+        btn.setId("nav-" + label);
         btn.setGraphic(UiHelper.icon(iconType, 15));
         btn.getStyleClass().add("nav-button");
         btn.setMaxWidth(Double.MAX_VALUE);

@@ -68,6 +68,8 @@ public class BookingFlowView {
     private Promotion appliedPromo = null;
     private Booking heldBooking = null;
     private Timeline countdownTimeline;
+    private final java.util.concurrent.atomic.AtomicLong seatReqSeq = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong foodReqSeq = new java.util.concurrent.atomic.AtomicLong();
 
     private final SeatMapPane seatMapPane;
     private final VBox ticketTypeBox = new VBox(8);
@@ -79,6 +81,9 @@ public class BookingFlowView {
     private final Label foodSubLbl = new Label("0 ₫");
     private final Label totalLbl = new Label("0 ₫");
     private final Button holdBtn = UiHelper.primaryBtn("Giữ ghế (5 phút)", FontAwesomeSolid.LOCK);
+    private final Button reloadBtn = UiHelper.secondaryBtn("Tải lại sơ đồ", FontAwesomeSolid.SYNC_ALT);
+    private final Button applyPromoBtn = UiHelper.secondaryBtn("Áp dụng", null);
+    private final List<Spinner<Integer>> foodSpinners = new ArrayList<>();
     private final VBox paymentCard = new VBox(12);
     private final Label countdownLbl = new Label("05:00");
     private final VBox seatHost = new VBox();
@@ -88,6 +93,10 @@ public class BookingFlowView {
         this.showtime = showtime;
         this.onBack = onBack;
         this.root = new BorderPane();
+        // Ensure countdown timeline always stops when leaving this view or logging out
+        this.root.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) stopCountdown();
+        });
 
         seatMapPane = new SeatMapPane(selectedSeatIds, this::toggleSeat);
 
@@ -124,7 +133,7 @@ public class BookingFlowView {
         sTitle.getStyleClass().add("section-title");
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
-        Button reloadBtn = UiHelper.secondaryBtn("Tải lại sơ đồ", FontAwesomeSolid.SYNC_ALT);
+        reloadBtn.setId("bookingReloadSeatsBtn");
         reloadBtn.getStyleClass().add("btn-sm");
         reloadBtn.setOnAction(e -> loadSeats());
         seatHead.getChildren().addAll(sTitle, sp, reloadBtn);
@@ -159,10 +168,11 @@ public class BookingFlowView {
         promoCard.getStyleClass().add("card");
         Label pTitle = new Label("Mã khuyến mãi");
         pTitle.getStyleClass().add("section-title");
+        promoField.setId("bookingPromoField");
         promoField.setPromptText("Nhập mã (vd: GIAM10)");
-        Button applyBtn = UiHelper.secondaryBtn("Áp dụng", null);
-        applyBtn.setOnAction(e -> applyPromo());
-        HBox promoRow = new HBox(8, promoField, applyBtn);
+        applyPromoBtn.setId("bookingApplyPromoBtn");
+        applyPromoBtn.setOnAction(e -> applyPromo());
+        HBox promoRow = new HBox(8, promoField, applyPromoBtn);
         HBox.setHgrow(promoField, Priority.ALWAYS);
         promoStatus.setWrapText(true);
         Label promoHint = new Label("Lưu ý: Mã giảm giá chỉ áp dụng trên tiền vé, không giảm bắp nước.");
@@ -174,7 +184,10 @@ public class BookingFlowView {
         sumCard.getStyleClass().add("card");
         Label sumTitle = new Label("Tóm tắt đơn hàng");
         sumTitle.getStyleClass().add("section-title");
+        foodSubLbl.setId("bookingFoodSubLbl");
+        totalLbl.setId("bookingTotalLbl");
         totalLbl.setStyle("-fx-font-size: 20px; -fx-font-weight: 800; -fx-text-fill: #e53946;");
+        holdBtn.setId("bookingHoldBtn");
         holdBtn.setMaxWidth(Double.MAX_VALUE);
         holdBtn.setOnAction(e -> holdSeats());
         sumCard.getChildren().addAll(
@@ -203,10 +216,12 @@ public class BookingFlowView {
     }
 
     private void loadSeats() {
+        long seq = seatReqSeq.incrementAndGet();
         AsyncTask.run(() -> {
             AppServices.BOOKING.expireOverdueBookings();
             return AppServices.SHOWTIME.getShowtimeSeats(showtime.getId());
         }, seats -> {
+            if (seq != seatReqSeq.get()) return;
             seatMapById.clear();
             for (ShowtimeSeat ss : seats) {
                 seatMapById.put(ss.getSeatId(), ss);
@@ -228,11 +243,16 @@ public class BookingFlowView {
     }
 
     private void loadFood() {
+        long seq = foodReqSeq.incrementAndGet();
         AsyncTask.run(() -> AppServices.CATALOG.listFoodItems(true), items -> {
+            if (seq != foodReqSeq.get()) return;
             foodBox.getChildren().clear();
             foodItemById.clear();
+            foodQuantities.clear();
+            foodSpinners.clear();
             if (items.isEmpty()) {
                 foodBox.getChildren().add(new Label("Hiện không có món bắp nước nào."));
+                updateTotals();
                 return;
             }
             for (FoodItem fi : items) {
@@ -252,8 +272,10 @@ public class BookingFlowView {
                 HBox.setHgrow(sp, Priority.ALWAYS);
 
                 Spinner<Integer> qtySpinner = new Spinner<>(0, Math.max(0, fi.getStockQuantity()), 0);
+                qtySpinner.setId("bookingFoodSpinner-" + fi.getId());
                 qtySpinner.setPrefWidth(82);
                 qtySpinner.setDisable(fi.getStockQuantity() <= 0 || heldBooking != null);
+                foodSpinners.add(qtySpinner);
                 qtySpinner.valueProperty().addListener((obs, oldV, newV) -> {
                     foodQuantities.put(fi.getId(), newV != null ? newV : 0);
                     updateTotals();
@@ -262,6 +284,7 @@ public class BookingFlowView {
                 row.getChildren().addAll(info, sp, qtySpinner);
                 foodBox.getChildren().add(row);
             }
+            updateTotals();
         }, ex -> UiHelper.showError("Lỗi tải bắp nước", ex));
     }
 
@@ -392,7 +415,7 @@ public class BookingFlowView {
                 booking -> {
                     this.heldBooking = booking;
                     UiHelper.toastSuccess("Đã giữ ghế thành công! Vui lòng thanh toán trong 5 phút.");
-                    promoField.setDisable(true);
+                    setHoldLocked(true);
                     holdBtn.setText("Đang giữ ghế: " + booking.getBookingCode());
                     refreshTicketTypes();
                     showPaymentStep(booking);
@@ -416,6 +439,7 @@ public class BookingFlowView {
         cdBox.setAlignment(Pos.CENTER_LEFT);
         cdBox.getChildren().add(UiHelper.icon(FontAwesomeSolid.HOURGLASS_HALF, 15, Color.web("#f59e0b")));
         Label cdPrefix = new Label("Thời gian giữ còn lại:");
+        countdownLbl.setId("bookingCountdownLbl");
         countdownLbl.setStyle("-fx-font-weight: 800; -fx-font-size: 16px; -fx-text-fill: #f59e0b;");
         cdBox.getChildren().addAll(cdPrefix, countdownLbl);
 
@@ -461,7 +485,7 @@ public class BookingFlowView {
                             heldBooking = null;
                             paymentCard.setVisible(false);
                             paymentCard.setManaged(false);
-                            promoField.setDisable(false);
+                            setHoldLocked(false);
                             holdBtn.setText("Giữ ghế (5 phút)");
                             loadSeats();
                         }
@@ -469,6 +493,7 @@ public class BookingFlowView {
         });
 
         Button cancelHoldBtn = UiHelper.secondaryBtn("Hủy giữ ghế", FontAwesomeSolid.TIMES);
+        cancelHoldBtn.setId("bookingCancelHoldBtn");
         cancelHoldBtn.setMaxWidth(Double.MAX_VALUE);
         cancelHoldBtn.setOnAction(e -> {
             if (heldBooking == null) return;
@@ -481,7 +506,7 @@ public class BookingFlowView {
                         heldBooking = null;
                         paymentCard.setVisible(false);
                         paymentCard.setManaged(false);
-                        promoField.setDisable(false);
+                        setHoldLocked(false);
                         holdBtn.setText("Giữ ghế (5 phút)");
                         UiHelper.toastInfo("Đã hủy giữ ghế và trả lại chỗ ngồi.");
                         loadSeats();
@@ -495,31 +520,52 @@ public class BookingFlowView {
     private void showPaymentStep(Booking booking) {
         paymentCard.setVisible(true);
         paymentCard.setManaged(true);
-        startCountdown(booking.getExpiresAt());
+        startCountdown(booking.getRemainingSeconds());
     }
 
-    private void startCountdown(LocalDateTime expiresAt) {
+    private void startCountdown(long initialSeconds) {
         stopCountdown();
-        if (expiresAt == null) return;
+        final long[] remaining = {Math.max(0L, initialSeconds)};
+        if (remaining[0] <= 0) {
+            countdownLbl.setText("00:00 (Hết hạn)");
+            handleCountdownExpired();
+            return;
+        }
+        countdownLbl.setText(String.format("%02d:%02d", remaining[0] / 60, remaining[0] % 60));
         countdownTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
-            long secs = java.time.Duration.between(LocalDateTime.now(), expiresAt).getSeconds();
-            if (secs <= 0) {
+            remaining[0]--;
+            if (remaining[0] <= 0) {
                 countdownLbl.setText("00:00 (Hết hạn)");
                 stopCountdown();
-                UiHelper.toastWarning("Đã hết thời gian giữ ghế! Sơ đồ sẽ được tải lại.");
-                heldBooking = null;
-                paymentCard.setVisible(false);
-                paymentCard.setManaged(false);
-                promoField.setDisable(false);
-                holdBtn.setText("Giữ ghế (5 phút)");
-                loadSeats();
-                loadFood();
+                handleCountdownExpired();
             } else {
-                countdownLbl.setText(String.format("%02d:%02d", secs / 60, secs % 60));
+                countdownLbl.setText(String.format("%02d:%02d", remaining[0] / 60, remaining[0] % 60));
             }
         }));
         countdownTimeline.setCycleCount(Timeline.INDEFINITE);
         countdownTimeline.play();
+    }
+
+    private void handleCountdownExpired() {
+        UiHelper.toastWarning("Đã hết thời gian giữ ghế! Sơ đồ sẽ được tải lại.");
+        heldBooking = null;
+        paymentCard.setVisible(false);
+        paymentCard.setManaged(false);
+        setHoldLocked(false);
+        holdBtn.setText("Giữ ghế (5 phút)");
+        loadSeats();
+        loadFood();
+    }
+
+    private void setHoldLocked(boolean locked) {
+        promoField.setDisable(locked);
+        applyPromoBtn.setDisable(locked);
+        reloadBtn.setDisable(locked);
+        for (Spinner<Integer> sp : foodSpinners) {
+            boolean outOfStock = sp.getValueFactory() instanceof javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory ivf
+                    && ivf.getMax() <= 0;
+            sp.setDisable(locked || outOfStock);
+        }
     }
 
     private void stopCountdown() {

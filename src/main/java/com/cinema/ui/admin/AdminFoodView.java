@@ -82,6 +82,7 @@ public class AdminFoodView {
         addBtn.setOnAction(e -> openItemDialog(null));
         bar.getChildren().addAll(itemSearch, sp, addBtn);
 
+        itemTable.setId("adminFoodItemTable");
         itemTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<FoodItem, String> cName = new TableColumn<>("Tên món");
         cName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getFoodName()));
@@ -131,6 +132,7 @@ public class AdminFoodView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 FoodItem fi = getTableView().getItems().get(getIndex());
+                edit.setId("editFoodItemBtn-" + fi.getId());
                 toggle.setText(fi.isActive() ? "Ngừng" : "Mở bán");
                 toggle.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggle.getStyleClass().add(fi.isActive() ? "btn-danger" : "btn-success");
@@ -315,23 +317,29 @@ public class AdminFoodView {
         }
 
         TextField size = new TextField(existing != null ? existing.getSize() : "M");
-        TextField price = new TextField(existing != null ? existing.getPrice().toPlainString() : "50000");
-        TextField stock = new TextField(existing != null ? String.valueOf(existing.getStockQuantity()) : "100");
+        TextField price = new TextField(existing != null ? FormatUtil.plainMoney(existing.getPrice()) : "50000");
+        price.setId("foodItemPriceField");
+        TextField stock = new TextField(existing != null ? "0" : "100");
+        stock.setId("foodItemStockField");
+        Label stockLbl = new Label(existing != null
+                ? "Điều chỉnh tồn kho (+/-) — hiện tại: " + existing.getStockQuantity()
+                : "Tồn kho *");
         CheckBox active = new CheckBox("Đang bán");
         active.setSelected(existing == null || existing.isActive());
         Label err = new Label();
         err.getStyleClass().add("field-error");
 
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("foodItemSaveBtn");
         Button cancel = UiHelper.secondaryBtn("Hủy", null);
         cancel.setOnAction(e -> d.close());
         save.setOnAction(e -> {
             err.setText("");
             if (foodBox.getValue() == null) { err.setText("Vui lòng chọn món."); return; }
             try {
-                BigDecimal p = new BigDecimal(price.getText().trim().replace(".", "").replace(",", ""));
+                BigDecimal p = FormatUtil.parseMoney(price.getText());
                 int st = Integer.parseInt(stock.getText().trim());
-                if (p.compareTo(BigDecimal.ZERO) < 0 || st < 0) {
+                if (p.compareTo(BigDecimal.ZERO) < 0 || (existing == null && st < 0)) {
                     err.setText("Giá và tồn kho không được âm.");
                     return;
                 }
@@ -339,10 +347,16 @@ public class AdminFoodView {
                 fi.setFoodId(foodBox.getValue().getId());
                 fi.setSize(size.getText().trim());
                 fi.setPrice(p);
-                fi.setStockQuantity(st);
+                if (existing == null) {
+                    fi.setStockQuantity(st);
+                }
                 fi.setActive(active.isSelected());
-                AsyncTask.runVoid(() -> AppServices.CATALOG.saveFoodItem(actor, fi),
-                        () -> { UiHelper.toastSuccess("Đã lưu giá & tồn kho!"); d.close(); reload(); },
+                AsyncTask.runVoid(() -> {
+                    AppServices.CATALOG.saveFoodItem(actor, fi);
+                    if (existing != null && st != 0) {
+                        AppServices.CATALOG.adjustFoodStock(actor, fi.getId(), st);
+                    }
+                }, () -> { UiHelper.toastSuccess("Đã lưu giá & tồn kho!"); d.close(); reload(); },
                         ex -> UiHelper.showError("Lỗi", ex));
             } catch (NumberFormatException ex) {
                 err.setText("Giá hoặc tồn kho không hợp lệ.");
@@ -351,7 +365,7 @@ public class AdminFoodView {
         HBox act = new HBox(10, cancel, save);
         act.setAlignment(Pos.CENTER_RIGHT);
         box.getChildren().addAll(new Label("Món *"), foodBox, new Label("Size (S / M / L / Combo...)"), size,
-                new Label("Giá bán (VNĐ) *"), price, new Label("Tồn kho *"), stock, active, err, act);
+                new Label("Giá bán (VNĐ) *"), price, stockLbl, stock, active, err, act);
         showModal(d, box, 420, 410);
     }
 

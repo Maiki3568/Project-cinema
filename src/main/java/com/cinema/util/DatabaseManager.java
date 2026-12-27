@@ -129,6 +129,7 @@ public final class DatabaseManager {
         hc.setConnectionTimeout(8000);
         hc.setIdleTimeout(300_000);
         hc.setPoolName("cinema-desktop-pool");
+        hc.setConnectionInitSql("SET SESSION time_zone = '+07:00'");
         hc.addDataSourceProperty("cachePrepStmts", "true");
         hc.addDataSourceProperty("prepStmtCacheSize", "250");
         hc.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");

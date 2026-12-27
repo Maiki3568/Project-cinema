@@ -92,10 +92,14 @@ public class CatalogService {
     }
     public List<Seat> getSeatsByTheater(int theaterId) { return seatDAO.findByTheaterId(theaterId); }
     public void saveSeatLayout(User actor, int theaterId, int rows, int cols, Set<String> vipRows, Set<String> brokenLabels) {
+        saveSeatLayout(actor, theaterId, rows, cols, vipRows, brokenLabels, Set.of());
+    }
+    public void saveSeatLayout(User actor, int theaterId, int rows, int cols, Set<String> vipRows,
+                               Set<String> brokenLabels, Set<String> extraVipSeatLabels) {
         AuthorizationService.requireAdmin(actor);
         if (rows < 1 || rows > 20) throw new ValidationException("Số hàng phải từ 1 đến 20.");
         if (cols < 1 || cols > 20) throw new ValidationException("Số ghế mỗi hàng phải từ 1 đến 20.");
-        seatDAO.saveLayout(theaterId, rows, cols, vipRows, brokenLabels);
+        seatDAO.saveLayout(theaterId, rows, cols, vipRows, brokenLabels, extraVipSeatLabels);
     }
     public void toggleSeatBroken(User actor, int seatId, boolean broken) {
         AuthorizationService.requireAdmin(actor);
@@ -146,9 +150,17 @@ public class CatalogService {
         AuthorizationService.requireAdmin(actor);
         foodDAO.setFoodItemActive(id, active);
     }
+    public void adjustFoodStock(User actor, int foodItemId, int delta) {
+        AuthorizationService.requireAdmin(actor);
+        if (delta == 0) return;
+        if (!foodDAO.adjustStock(foodItemId, delta)) {
+            throw new ValidationException("Không thể điều chỉnh tồn kho (số lượng sau điều chỉnh không được âm).");
+        }
+    }
 
     // --- Promotions ---
-    public List<Promotion> listPromotions(String keyword) {
+    public List<Promotion> listPromotions(User actor, String keyword) {
+        AuthorizationService.requireAdmin(actor);
         return (keyword == null || keyword.isBlank()) ? promotionDAO.findAll() : promotionDAO.search(keyword);
     }
     public int savePromotion(User actor, Promotion p) {
@@ -170,44 +182,75 @@ public class CatalogService {
     }
 
     // --- Staff ---
-    public List<Staff> listStaff(String keyword) {
+    public List<Staff> listStaff(User actor, String keyword) {
+        AuthorizationService.requireAdmin(actor);
         return (keyword == null || keyword.isBlank()) ? staffDAO.findAll(true) : staffDAO.search(keyword);
     }
     public int saveStaff(User actor, Staff s, String newUsername, String newPassword) {
         AuthorizationService.requireAdmin(actor);
         if (s.getFullName() == null || s.getFullName().isBlank()) throw new ValidationException("Họ tên nhân viên không được để trống.");
 
-        if (s.getId() <= 0 && newUsername != null && !newUsername.isBlank()) {
-            if (newPassword == null || newPassword.length() < 8) {
-                throw new ValidationException("Mật khẩu tài khoản nhân viên phải từ 8 ký tự.");
-            }
-            if (userDAO.findByUsername(newUsername.trim()) != null) {
-                throw new ValidationException("Tên đăng nhập đã tồn tại.");
-            }
-            String mail = (s.getEmail() != null && AuthService.isValidEmail(s.getEmail()))
-                    ? s.getEmail().trim().toLowerCase()
-                    : newUsername.trim().toLowerCase() + "@cinema.local";
-            if (userDAO.findByEmail(mail) != null) {
-                throw new ValidationException("Email '" + mail + "' đã được sử dụng.");
-            }
-            User u = new User();
-            u.setUsername(newUsername.trim());
-            u.setEmail(mail);
-            u.setPasswordHash(PasswordUtil.hash(newPassword));
-            u.setFullName(s.getFullName().trim());
-            u.setPhone(s.getPhone());
-            u.setRole(UserRole.STAFF);
-            u.setActive(true);
-            int uid = userDAO.insert(u);
-            s.setUserId(uid);
+        boolean createAccount = s.getId() <= 0 && newUsername != null && !newUsername.isBlank();
+        String validatedUsername = null;
+        String validatedEmail = null;
+        String validatedPassword = null;
+
+        if (createAccount) {
+            validatedUsername = AuthService.validateUsername(newUsername);
+            validatedPassword = AuthService.validatePassword(newPassword);
+            String rawMail = (s.getEmail() != null && !s.getEmail().isBlank())
+                    ? s.getEmail()
+                    : validatedUsername.toLowerCase() + "@cinema.local";
+            validatedEmail = AuthService.validateEmail(rawMail);
+            s.setEmail(validatedEmail);
+        } else if (s.getEmail() != null && !s.getEmail().isBlank()) {
+            s.setEmail(AuthService.validateEmail(s.getEmail()));
         }
-        if (s.getId() <= 0) return staffDAO.insert(s);
-        staffDAO.update(s);
-        return s.getId();
+
+        if (!createAccount) {
+            if (s.getId() <= 0) return staffDAO.insert(s);
+            staffDAO.update(s);
+            return s.getId();
+        }
+
+        try (java.sql.Connection conn = com.cinema.util.DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                if (userDAO.findByUsername(conn, validatedUsername) != null) {
+                    throw new ValidationException("Tên đăng nhập đã tồn tại.");
+                }
+                if (userDAO.findByEmail(conn, validatedEmail) != null) {
+                    throw new ValidationException("Email '" + validatedEmail + "' đã được sử dụng.");
+                }
+                User u = new User();
+                u.setUsername(validatedUsername);
+                u.setEmail(validatedEmail);
+                u.setPasswordHash(PasswordUtil.hash(validatedPassword));
+                u.setFullName(s.getFullName().trim());
+                u.setPhone(s.getPhone());
+                u.setRole(UserRole.STAFF);
+                u.setActive(s.isActive());
+                int uid = userDAO.insert(conn, u);
+                s.setUserId(uid);
+                int staffId = staffDAO.insert(conn, s);
+                conn.commit();
+                return staffId;
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } catch (java.sql.SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (java.sql.SQLException e) {
+            throw new com.cinema.util.DataAccessException("Không thể lưu hồ sơ nhân viên: " + e.getMessage(), e);
+        }
     }
     public void setStaffActive(User actor, int id, boolean active) {
         AuthorizationService.requireAdmin(actor);
-        staffDAO.setActive(id, active);
+        staffDAO.setActiveWithUser(id, active);
     }
 
     // --- Users ---

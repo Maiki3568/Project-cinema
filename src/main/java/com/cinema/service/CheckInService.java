@@ -25,6 +25,8 @@ public class CheckInService {
 
     public record CheckInResult(CheckInStatus status, String message, Ticket ticket) {}
 
+    private final com.cinema.dao.BookingDAO bookingDAO = new com.cinema.dao.BookingDAO();
+    private final com.cinema.dao.ShowtimeDAO showtimeDAO = new com.cinema.dao.ShowtimeDAO();
     private final TicketDAO ticketDAO = new TicketDAO();
 
     public CheckInResult checkIn(User actor, String rawCode) {
@@ -37,6 +39,14 @@ public class CheckInService {
         try (Connection conn = DatabaseManager.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                Integer bookingId = ticketDAO.findBookingIdByCode(conn, code);
+                if (bookingId == null) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.NOT_FOUND,
+                            "Không tìm thấy vé với mã '" + code + "'.", null);
+                }
+                // Lock bookings BEFORE tickets to match cancelOrRefundBooking lock order (prevents AB-BA deadlock)
+                bookingDAO.findByIdForUpdate(conn, bookingId);
                 Ticket t = ticketDAO.findByCodeForUpdate(conn, code);
                 if (t == null) {
                     conn.rollback();
@@ -55,13 +65,19 @@ public class CheckInService {
                     return new CheckInResult(CheckInStatus.CANCELLED,
                             "Vé chưa được thanh toán (" + bs.getLabel() + ").", t);
                 }
+                if (!t.isShowtimeActive()) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.CANCELLED,
+                            "Suất chiếu của vé này đã ngừng hoạt động.", t);
+                }
                 if (t.getCheckedInAt() != null) {
                     conn.rollback();
                     return new CheckInResult(CheckInStatus.ALREADY_USED,
                             "Vé đã được soát lúc " + FormatUtil.dateTime(t.getCheckedInAt()) + ".", t);
                 }
 
-                LocalDate today = LocalDate.now();
+                LocalDateTime now = showtimeDAO.getDbNow(conn);
+                LocalDate today = now.toLocalDate();
                 LocalDate showDate = t.getShowtimeStart() != null ? t.getShowtimeStart().toLocalDate() : null;
                 if (showDate == null || !showDate.equals(today)) {
                     conn.rollback();
@@ -70,7 +86,6 @@ public class CheckInService {
                                     + " (hôm nay là " + FormatUtil.date(today) + ").", t);
                 }
 
-                LocalDateTime now = LocalDateTime.now();
                 ticketDAO.markCheckedIn(conn, t.getId(), now);
                 t.setCheckedInAt(now);
                 conn.commit();

@@ -100,6 +100,36 @@ public class MovieDAO extends BaseDAO {
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);
             try {
+                Integer oldDuration = queryOne(conn,
+                        "SELECT duration_minutes FROM movies WHERE id = ? FOR UPDATE",
+                        rs -> rs.getInt(1), m.getId());
+
+                if (oldDuration != null && oldDuration != m.getDurationMinutes()) {
+                    // Validate that updating duration does not cause any overlap (including 15-min cleaning buffer)
+                    int newDur = m.getDurationMinutes();
+                    Integer conflictId = queryOne(conn, """
+                            SELECT a.id FROM showtimes a
+                            JOIN showtimes b ON a.theater_id = b.theater_id AND a.id <> b.id
+                            WHERE a.movie_id = ?
+                              AND a.start_time > NOW()
+                              AND a.is_active = TRUE
+                              AND b.is_active = TRUE
+                              AND a.start_time < DATE_ADD(
+                                    CASE WHEN b.movie_id = ? THEN DATE_ADD(b.start_time, INTERVAL ? MINUTE) ELSE b.end_time END,
+                                    INTERVAL 15 MINUTE)
+                              AND b.start_time < DATE_ADD(DATE_ADD(a.start_time, INTERVAL ? MINUTE), INTERVAL 15 MINUTE)
+                            LIMIT 1
+                            """, rs -> rs.getInt(1), m.getId(), m.getId(), newDur, newDur);
+                    if (conflictId != null) {
+                        throw new com.cinema.util.ConflictException(
+                                "Không thể đổi thời lượng phim thành " + newDur
+                                        + " phút vì gây trùng lịch suất chiếu tương lai (kể cả 15 phút dọn phòng).");
+                    }
+                    executeUpdate(conn,
+                            "UPDATE showtimes SET end_time = DATE_ADD(start_time, INTERVAL ? MINUTE) WHERE movie_id = ? AND start_time > NOW()",
+                            newDur, m.getId());
+                }
+
                 int updated = executeUpdate(conn, """
                         UPDATE movies
                         SET title = ?, duration_minutes = ?, description = ?, release_date = ?, poster_url = ?, rating = ?, is_active = ?
@@ -111,6 +141,9 @@ public class MovieDAO extends BaseDAO {
                 replaceGenres(conn, m.getId(), genreIds);
                 conn.commit();
                 return updated > 0;
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;

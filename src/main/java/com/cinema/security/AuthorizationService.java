@@ -1,5 +1,6 @@
 package com.cinema.security;
 
+import com.cinema.dao.UserDAO;
 import com.cinema.model.Booking;
 import com.cinema.model.User;
 import com.cinema.model.UserRole;
@@ -10,15 +11,24 @@ import java.util.Set;
 
 /** Central service-layer authorization checks. Never rely solely on hiding UI buttons. */
 public final class AuthorizationService {
+    private static final UserDAO USER_DAO = new UserDAO();
+
     private AuthorizationService() {}
 
     public static User requireLoggedIn(User actor) {
         if (actor == null) {
             throw new AuthorizationException("Vui lòng đăng nhập để thực hiện thao tác này.");
         }
-        if (!actor.isActive()) {
+        User fresh = USER_DAO.findById(actor.getId());
+        if (fresh == null || !fresh.isActive()) {
+            actor.setActive(false);
             throw new AuthorizationException("Tài khoản đã bị khóa.");
         }
+        actor.setRole(fresh.getRole());
+        actor.setActive(fresh.isActive());
+        actor.setStaffId(fresh.getStaffId());
+        actor.setStaffCinemaId(fresh.getStaffCinemaId());
+        actor.setStaffCinemaName(fresh.getStaffCinemaName());
         return actor;
     }
 

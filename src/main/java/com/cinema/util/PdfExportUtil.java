@@ -118,11 +118,14 @@ public final class PdfExportUtil {
             doc.add(info);
 
             doc.add(new Paragraph(" "));
-            Paragraph tkTitle = new Paragraph("DANH SÁCH VÉ & MÃ QR SOÁT CỔNG", f.section);
+            boolean isPaid = booking.getPaymentStatus() == com.cinema.model.BookingStatus.PAID;
+            Paragraph tkTitle = new Paragraph(
+                    isPaid ? "DANH SÁCH VÉ & MÃ QR SOÁT CỔNG" : "DANH SÁCH VÉ (KHÔNG CÓ GIÁ TRỊ VÀO RẠP)",
+                    f.section);
             tkTitle.setSpacingAfter(6);
             doc.add(tkTitle);
 
-            // Ticket cards with QR
+            // Ticket cards with QR (ONLY for PAID bookings)
             for (Ticket tk : booking.getTickets()) {
                 PdfPTable card = new PdfPTable(2);
                 card.setWidthPercentage(100);
@@ -136,7 +139,11 @@ public final class PdfExportUtil {
                 left.addElement(new Paragraph("Ghế " + tk.getSeatLabel() + " (" + tk.getSeatType().getLabel() + ") — " + tk.getTicketType().getLabel(), f.bodyBold));
                 left.addElement(new Paragraph("Mã vé: " + tk.getTicketCode(), f.body));
                 left.addElement(new Paragraph("Giá vé: " + FormatUtil.money(tk.getPrice()), f.body));
-                left.addElement(new Paragraph("Lưu ý: Vui lòng xuất trình mã QR này tại cổng soát vé trước giờ chiếu.", f.small));
+                left.addElement(new Paragraph(
+                        isPaid
+                                ? "Lưu ý: Vui lòng xuất trình mã QR này tại cổng soát vé trước giờ chiếu."
+                                : "Đơn chưa thanh toán hoặc đã hủy/hoàn tiền — không thể dùng để soát vé.",
+                        f.small));
                 card.addCell(left);
 
                 PdfPCell right = new PdfPCell();
@@ -144,11 +151,17 @@ public final class PdfExportUtil {
                 right.setPadding(8);
                 right.setHorizontalAlignment(Element.ALIGN_CENTER);
                 right.setVerticalAlignment(Element.ALIGN_MIDDLE);
-                byte[] qrBytes = QrCodeUtil.toPngBytes(tk.getTicketCode(), 180);
-                Image qrImg = Image.getInstance(qrBytes);
-                qrImg.scaleToFit(90, 90);
-                qrImg.setAlignment(Element.ALIGN_CENTER);
-                right.addElement(qrImg);
+                if (isPaid) {
+                    byte[] qrBytes = QrCodeUtil.toPngBytes(tk.getTicketCode(), 180);
+                    Image qrImg = Image.getInstance(qrBytes);
+                    qrImg.scaleToFit(90, 90);
+                    qrImg.setAlignment(Element.ALIGN_CENTER);
+                    right.addElement(qrImg);
+                } else {
+                    Paragraph np = new Paragraph("KHÔNG CÓ\nMÃ QR", f.small);
+                    np.setAlignment(Element.ALIGN_CENTER);
+                    right.addElement(np);
+                }
                 card.addCell(right);
 
                 doc.add(card);

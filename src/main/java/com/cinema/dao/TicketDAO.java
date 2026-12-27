@@ -20,6 +20,7 @@ public class TicketDAO extends BaseDAO {
               c.name AS cinema_name,
               th.name AS theater_name,
               st.start_time AS showtime_start,
+              st.is_active AS showtime_active,
               b.booking_code,
               b.payment_status AS booking_status,
               COALESCE(NULLIF(b.customer_name,''), u.full_name, u.username, 'Khách vãng lai') AS customer_display
@@ -44,6 +45,11 @@ public class TicketDAO extends BaseDAO {
 
     public Ticket findByCode(String ticketCode) {
         return queryOne(BASE_SELECT + " WHERE UPPER(t.ticket_code) = UPPER(?)", this::mapRow, ticketCode.trim());
+    }
+
+    public Integer findBookingIdByCode(Connection conn, String ticketCode) throws SQLException {
+        return queryOne(conn, "SELECT booking_id FROM tickets WHERE UPPER(ticket_code) = UPPER(?)",
+                rs -> rs.getInt(1), ticketCode.trim());
     }
 
     public Ticket findByCodeForUpdate(Connection conn, String ticketCode) throws SQLException {
@@ -95,6 +101,7 @@ public class TicketDAO extends BaseDAO {
         t.setShowtimeStart(getLocalDateTime(rs, "showtime_start"));
         t.setBookingCode(rs.getString("booking_code"));
         t.setBookingStatus(BookingStatus.fromString(rs.getString("booking_status")));
+        t.setShowtimeActive(rs.getBoolean("showtime_active"));
         t.setCustomerDisplay(rs.getString("customer_display"));
         return t;
     }

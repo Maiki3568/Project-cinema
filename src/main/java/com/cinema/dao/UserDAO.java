@@ -35,12 +35,33 @@ public class UserDAO extends BaseDAO {
         return queryOne(BASE_SELECT + " WHERE u.username = ?", this::mapRow, username);
     }
 
+    public User findByUsername(java.sql.Connection conn, String username) throws SQLException {
+        return queryOne(conn, BASE_SELECT + " WHERE u.username = ?", this::mapRow, username);
+    }
+
     public User findByEmail(String email) {
         return queryOne(BASE_SELECT + " WHERE u.email = ?", this::mapRow, email);
     }
 
+    public User findByEmail(java.sql.Connection conn, String email) throws SQLException {
+        return queryOne(conn, BASE_SELECT + " WHERE u.email = ?", this::mapRow, email);
+    }
+
     public int insert(User u) {
         int id = insertAndGetId("""
+                INSERT INTO users (username, email, password_hash, full_name, phone, role, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                u.getUsername(), u.getEmail(), u.getPasswordHash(),
+                u.getFullName(), u.getPhone(),
+                u.getRole() != null ? u.getRole().name() : UserRole.CUSTOMER.name(),
+                u.isActive());
+        u.setId(id);
+        return id;
+    }
+
+    public int insert(java.sql.Connection conn, User u) throws SQLException {
+        int id = insertAndGetId(conn, """
                 INSERT INTO users (username, email, password_hash, full_name, phone, role, is_active)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,

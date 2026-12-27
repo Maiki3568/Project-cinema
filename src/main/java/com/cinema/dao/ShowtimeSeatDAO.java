@@ -83,6 +83,10 @@ public class ShowtimeSeatDAO extends BaseDAO {
         }
     }
 
+    public void deleteByShowtimeId(Connection conn, int showtimeId) throws SQLException {
+        executeUpdate(conn, "DELETE FROM showtime_seats WHERE showtime_id = ?", showtimeId);
+    }
+
     public void updateStatusByBooking(Connection conn, int bookingId, ShowtimeSeat.Status target) throws SQLException {
         if (target == ShowtimeSeat.Status.AVAILABLE) {
             executeUpdate(conn, """

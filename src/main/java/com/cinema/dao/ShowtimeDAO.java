@@ -38,7 +38,9 @@ public class ShowtimeDAO extends BaseDAO {
     public List<Showtime> findByFilter(Integer movieId, Integer cinemaId, Integer theaterId, LocalDate date, boolean onlyUpcoming, boolean includeInactive) {
         StringBuilder sql = new StringBuilder(BASE_SELECT).append(" WHERE 1=1 ");
         List<Object> params = new ArrayList<>();
-        if (!includeInactive) sql.append(" AND st.is_active = TRUE ");
+        if (!includeInactive) {
+            sql.append(" AND st.is_active = TRUE AND m.is_active = TRUE AND t.is_active = TRUE AND c.is_active = TRUE AND COALESCE(ct.is_active, TRUE) = TRUE ");
+        }
         if (movieId != null && movieId > 0) {
             sql.append(" AND st.movie_id = ? ");
             params.add(movieId);
@@ -122,6 +124,47 @@ public class ShowtimeDAO extends BaseDAO {
                 SELECT COUNT(*) FROM tickets t
                 JOIN showtime_seats ss ON ss.id = t.showtime_seat_id
                 WHERE ss.showtime_id = ?
+                """, rs -> rs.getInt(1), showtimeId);
+        return cnt != null && cnt > 0;
+    }
+
+    public boolean hasBookings(Connection conn, int showtimeId) throws SQLException {
+        Integer cnt = queryOne(conn, """
+                SELECT COUNT(*) FROM tickets t
+                JOIN showtime_seats ss ON ss.id = t.showtime_seat_id
+                WHERE ss.showtime_id = ?
+                """, rs -> rs.getInt(1), showtimeId);
+        return cnt != null && cnt > 0;
+    }
+
+    public void lockTheater(Connection conn, int theaterId) throws SQLException {
+        queryOne(conn, "SELECT id FROM theaters WHERE id = ? FOR UPDATE", rs -> rs.getInt(1), theaterId);
+    }
+
+    public LocalDateTime getDbNow(Connection conn) throws SQLException {
+        return queryOne(conn, "SELECT NOW() AS db_now", rs -> getLocalDateTime(rs, "db_now"));
+    }
+
+    public boolean hasStarted(Connection conn, int showtimeId) throws SQLException {
+        Integer started = queryOne(conn,
+                "SELECT CASE WHEN start_time <= NOW() THEN 1 ELSE 0 END FROM showtimes WHERE id = ?",
+                rs -> rs.getInt(1), showtimeId);
+        return started != null && started == 1;
+    }
+
+    public boolean isFullyActive(Connection conn, int showtimeId) throws SQLException {
+        Integer cnt = queryOne(conn, """
+                SELECT COUNT(*) FROM showtimes st
+                JOIN movies m ON m.id = st.movie_id
+                JOIN theaters t ON t.id = st.theater_id
+                JOIN cinemas c ON c.id = t.cinema_id
+                LEFT JOIN cities ct ON ct.id = c.city_id
+                WHERE st.id = ?
+                  AND st.is_active = TRUE
+                  AND m.is_active = TRUE
+                  AND t.is_active = TRUE
+                  AND c.is_active = TRUE
+                  AND COALESCE(ct.is_active, TRUE) = TRUE
                 """, rs -> rs.getInt(1), showtimeId);
         return cnt != null && cnt > 0;
     }

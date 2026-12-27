@@ -114,9 +114,16 @@ public class FoodDAO extends BaseDAO {
 
     public boolean updateFoodItem(FoodItem fi) {
         return executeUpdate("""
-                UPDATE food_items SET food_id = ?, size = ?, price = ?, stock_quantity = ?, is_active = ?
+                UPDATE food_items SET food_id = ?, size = ?, price = ?, is_active = ?
                 WHERE id = ?
-                """, fi.getFoodId(), fi.getSize(), fi.getPrice(), fi.getStockQuantity(), fi.isActive(), fi.getId()) > 0;
+                """, fi.getFoodId(), fi.getSize(), fi.getPrice(), fi.isActive(), fi.getId()) > 0;
+    }
+
+    public boolean adjustStock(int foodItemId, int delta) {
+        return executeUpdate("""
+                UPDATE food_items SET stock_quantity = stock_quantity + ?
+                WHERE id = ? AND stock_quantity + ? >= 0
+                """, delta, foodItemId, delta) == 1;
     }
 
     public boolean setFoodItemActive(int id, boolean active) {

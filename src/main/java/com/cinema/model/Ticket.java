@@ -22,6 +22,7 @@ public class Ticket {
     private LocalDateTime showtimeStart;
     private String bookingCode;
     private BookingStatus bookingStatus;
+    private boolean showtimeActive = true;
     private String customerDisplay;
 
     public Ticket() {}
@@ -73,6 +74,9 @@ public class Ticket {
 
     public BookingStatus getBookingStatus() { return bookingStatus; }
     public void setBookingStatus(BookingStatus bookingStatus) { this.bookingStatus = bookingStatus; }
+
+    public boolean isShowtimeActive() { return showtimeActive; }
+    public void setShowtimeActive(boolean showtimeActive) { this.showtimeActive = showtimeActive; }
 
     public String getCustomerDisplay() { return customerDisplay; }
     public void setCustomerDisplay(String customerDisplay) { this.customerDisplay = customerDisplay; }

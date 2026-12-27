@@ -15,6 +15,7 @@ public class Booking {
     private BookingStatus paymentStatus = BookingStatus.PENDING;
     private LocalDateTime bookedAt;
     private LocalDateTime expiresAt;
+    private long remainingSeconds;
     private Integer staffId;
     private String staffName;
     private Integer promotionId;
@@ -67,6 +68,9 @@ public class Booking {
 
     public LocalDateTime getExpiresAt() { return expiresAt; }
     public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
+
+    public long getRemainingSeconds() { return remainingSeconds; }
+    public void setRemainingSeconds(long remainingSeconds) { this.remainingSeconds = remainingSeconds; }
 
     public Integer getStaffId() { return staffId; }
     public void setStaffId(Integer staffId) { this.staffId = staffId; }

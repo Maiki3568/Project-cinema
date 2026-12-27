@@ -35,6 +35,10 @@ public class DatabaseSeedService {
     private static final Logger log = LoggerFactory.getLogger(DatabaseSeedService.class);
 
     public void resetDemoData(User actor) {
+        resetDemoData(actor, null);
+    }
+
+    void resetDemoData(User actor, Runnable failHookForTest) {
         AuthorizationService.requireAdmin(actor);
         try (Connection conn = DatabaseManager.getConnection()) {
             conn.setAutoCommit(false);
@@ -47,10 +51,42 @@ public class DatabaseSeedService {
                     "food_items", "food", "promotions", "users"
                 };
                 for (String t : tables) {
-                    st.executeUpdate("TRUNCATE TABLE " + t);
+                    st.executeUpdate("DELETE FROM " + t);
                 }
-                st.execute("SET FOREIGN_KEY_CHECKS = 1");
+                seedDemoData(conn);
+                if (failHookForTest != null) {
+                    failHookForTest.run();
+                }
                 conn.commit();
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                try (Statement st = conn.createStatement()) {
+                    st.execute("SET FOREIGN_KEY_CHECKS = 1");
+                } catch (SQLException fkEx) {
+                    log.error("Không thể bật lại FOREIGN_KEY_CHECKS", fkEx);
+                }
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            log.error("Lỗi xóa dữ liệu để nạp lại demo", e);
+            throw new DataAccessException("Không thể nạp lại dữ liệu demo: " + e.getMessage(), e);
+        }
+    }
+
+    public void seedDemoData() {
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                seedDemoData(conn);
+                conn.commit();
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;
@@ -58,18 +94,14 @@ public class DatabaseSeedService {
                 conn.setAutoCommit(true);
             }
         } catch (SQLException e) {
-            log.error("Lỗi xóa dữ liệu để nạp lại demo", e);
-            throw new DataAccessException("Không thể nạp lại dữ liệu demo: " + e.getMessage(), e);
+            log.error("Lỗi khi nạp dữ liệu demo", e);
+            throw new DataAccessException("Không thể nạp dữ liệu demo: " + e.getMessage(), e);
         }
-        seedDemoData();
     }
 
-    public void seedDemoData() {
+    private void seedDemoData(Connection conn) throws SQLException {
         log.info("Bắt đầu nạp dữ liệu demo (tính theo ngày hiện tại: {})...", LocalDate.now());
-        try (Connection conn = DatabaseManager.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                // 1. Cities
+        // 1. Cities
                 int hcmId = insertCity(conn, "TP. Hồ Chí Minh");
                 int hnId = insertCity(conn, "Hà Nội");
 
@@ -282,18 +314,7 @@ public class DatabaseSeedService {
                 insertReview(conn, cust2Id, mMidnight, 4, "Nhạc phim hay, câu chuyện nhẹ nhàng và rất cảm xúc.");
                 insertReview(conn, cust1Id, mChef, 5, "Một bộ phim ấm áp, rất thích hợp xem cùng gia đình.");
 
-                conn.commit();
                 log.info("Đã nạp xong toàn bộ dữ liệu demo!");
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
-            } finally {
-                conn.setAutoCommit(true);
-            }
-        } catch (SQLException e) {
-            log.error("Lỗi khi nạp dữ liệu demo", e);
-            throw new DataAccessException("Không thể nạp dữ liệu demo: " + e.getMessage(), e);
-        }
     }
 
     private int insertCity(Connection conn, String name) throws SQLException {

@@ -36,21 +36,36 @@ public class AuthService {
         return user;
     }
 
-    public User register(String username, String email, String password, String confirmPassword,
-                         String fullName, String phone) {
+    public static String validateUsername(String username) {
         String u = username == null ? "" : username.trim();
-        String e = email == null ? "" : email.trim().toLowerCase();
-        String pw = password == null ? "" : password;
-
         if (!USERNAME_PATTERN.matcher(u).matches()) {
             throw new ValidationException("Tên đăng nhập phải từ 5–50 ký tự, chỉ gồm chữ cái, số, dấu chấm hoặc gạch dưới.");
         }
+        return u;
+    }
+
+    public static String validateEmail(String email) {
+        String e = email == null ? "" : email.trim().toLowerCase();
         if (!EMAIL_PATTERN.matcher(e).matches()) {
             throw new ValidationException("Email không hợp lệ.");
         }
+        return e;
+    }
+
+    public static String validatePassword(String password) {
+        String pw = password == null ? "" : password;
         if (pw.length() < 8 || pw.length() > 100) {
             throw new ValidationException("Mật khẩu phải từ 8 đến 100 ký tự.");
         }
+        return pw;
+    }
+
+    public User register(String username, String email, String password, String confirmPassword,
+                         String fullName, String phone) {
+        String u = validateUsername(username);
+        String e = validateEmail(email);
+        String pw = validatePassword(password);
+
         if (confirmPassword != null && !pw.equals(confirmPassword)) {
             throw new ValidationException("Mật khẩu xác nhận không khớp.");
         }

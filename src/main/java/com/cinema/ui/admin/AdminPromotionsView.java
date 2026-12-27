@@ -139,7 +139,7 @@ public class AdminPromotionsView {
     }
 
     private void load() {
-        AsyncTask.run(() -> AppServices.CATALOG.listPromotions(searchField.getText()),
+        AsyncTask.run(() -> AppServices.CATALOG.listPromotions(actor, searchField.getText()),
                 list -> table.getItems().setAll(list),
                 ex -> UiHelper.showError("Lỗi tải khuyến mãi", ex));
     }

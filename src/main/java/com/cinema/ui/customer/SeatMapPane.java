@@ -89,6 +89,7 @@ public class SeatMapPane extends VBox {
 
             for (ShowtimeSeat ss : entry.getValue()) {
                 Button btn = new Button(ss.getSeatLabel());
+                btn.setId("seat-" + ss.getSeatLabel());
                 btn.getStyleClass().add("seat-btn");
                 applySeatStyle(btn, ss);
 

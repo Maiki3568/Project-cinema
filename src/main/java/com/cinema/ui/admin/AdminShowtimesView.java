@@ -142,6 +142,7 @@ public class AdminShowtimesView {
     }
 
     private void setupTable() {
+        table.setId("adminShowtimesTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<Showtime, String> cDate = new TableColumn<>("Ngày");
@@ -209,7 +210,13 @@ public class AdminShowtimesView {
             }
             @Override protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : box);
+                if (empty) {
+                    setGraphic(null);
+                    return;
+                }
+                Showtime s = getTableView().getItems().get(getIndex());
+                editBtn.setId("editShowtimeBtn-" + s.getId());
+                setGraphic(box);
             }
         });
 
@@ -261,7 +268,8 @@ public class AdminShowtimesView {
         HBox timeRow = new HBox(8, hourSp, new Label(":"), minSp);
         timeRow.setAlignment(Pos.CENTER_LEFT);
 
-        TextField priceField = new TextField(existing != null ? existing.getBasePrice().toPlainString() : "95000");
+        TextField priceField = new TextField(existing != null ? FormatUtil.plainMoney(existing.getBasePrice()) : "95000");
+        priceField.setId("showtimePriceField");
         CheckBox activeChk = new CheckBox("Mở bán suất chiếu");
         activeChk.setSelected(existing == null || existing.isActive());
 
@@ -297,6 +305,7 @@ public class AdminShowtimesView {
         updatePreview.run();
 
         Button saveBtn = UiHelper.primaryBtn("Lưu suất chiếu", FontAwesomeSolid.SAVE);
+        saveBtn.setId("showtimeSaveBtn");
         Button cancelBtn = UiHelper.secondaryBtn("Hủy", null);
         cancelBtn.setOnAction(e -> dialog.close());
         saveBtn.setOnAction(e -> {
@@ -310,7 +319,7 @@ public class AdminShowtimesView {
             }
             BigDecimal price;
             try {
-                price = new BigDecimal(priceField.getText().trim().replace(".", "").replace(",", ""));
+                price = FormatUtil.parseMoney(priceField.getText());
                 if (price.compareTo(BigDecimal.ZERO) <= 0) throw new NumberFormatException();
             } catch (NumberFormatException ex) {
                 errLbl.setText("Giá cơ bản phải là số dương.");

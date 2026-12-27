@@ -34,7 +34,11 @@ public class ReportDAO extends BaseDAO {
                   ELSE (SUM(CASE WHEN ss.status = 'BOOKED' THEN 1 ELSE 0 END) * 100.0 / COUNT(*)) END
                 FROM showtime_seats ss
                 JOIN showtimes st ON st.id = ss.showtime_id
-                WHERE DATE(st.start_time) BETWEEN ? AND ? AND ss.status <> 'UNDER_REPAIR'
+                JOIN seats s ON s.id = ss.seat_id
+                WHERE DATE(st.start_time) BETWEEN ? AND ?
+                  AND st.is_active = TRUE
+                  AND s.is_active = TRUE
+                  AND ss.status <> 'UNDER_REPAIR'
                 """, rs -> rs.getDouble(1), from, to);
 
         List<TopMovie> topMovies = getTopMovies(from, to, 1);

@@ -137,7 +137,7 @@ public class AdminStaffView {
     }
 
     private void load() {
-        AsyncTask.run(() -> AppServices.CATALOG.listStaff(searchField.getText()),
+        AsyncTask.run(() -> AppServices.CATALOG.listStaff(actor, searchField.getText()),
                 list -> table.getItems().setAll(list),
                 ex -> UiHelper.showError("Lỗi tải nhân viên", ex));
     }

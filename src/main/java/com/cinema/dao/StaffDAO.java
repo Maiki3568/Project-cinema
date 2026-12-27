@@ -48,6 +48,17 @@ public class StaffDAO extends BaseDAO {
         return id;
     }
 
+    public int insert(java.sql.Connection conn, Staff s) throws SQLException {
+        int id = insertAndGetId(conn, """
+                INSERT INTO staff (user_id, cinema_id, full_name, email, phone, role, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                s.getUserId(), s.getCinemaId(), s.getFullName(), s.getEmail(),
+                s.getPhone(), s.getRole(), s.isActive());
+        s.setId(id);
+        return id;
+    }
+
     public boolean update(Staff s) {
         return executeUpdate("""
                 UPDATE staff SET user_id = ?, cinema_id = ?, full_name = ?, email = ?, phone = ?, role = ?, is_active = ?
@@ -57,8 +68,41 @@ public class StaffDAO extends BaseDAO {
                 s.getPhone(), s.getRole(), s.isActive(), s.getId()) > 0;
     }
 
+    public boolean update(java.sql.Connection conn, Staff s) throws SQLException {
+        return executeUpdate(conn, """
+                UPDATE staff SET user_id = ?, cinema_id = ?, full_name = ?, email = ?, phone = ?, role = ?, is_active = ?
+                WHERE id = ?
+                """,
+                s.getUserId(), s.getCinemaId(), s.getFullName(), s.getEmail(),
+                s.getPhone(), s.getRole(), s.isActive(), s.getId()) > 0;
+    }
+
     public boolean setActive(int id, boolean active) {
         return executeUpdate("UPDATE staff SET is_active = ? WHERE id = ?", active, id) > 0;
+    }
+
+    public boolean setActiveWithUser(int staffId, boolean active) {
+        try (java.sql.Connection conn = getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Integer userId = queryOne(conn, "SELECT user_id FROM staff WHERE id = ? FOR UPDATE",
+                        rs -> getNullableInt(rs, "user_id"), staffId);
+                int updated = executeUpdate(conn, "UPDATE staff SET is_active = ? WHERE id = ?", active, staffId);
+                if (updated > 0 && userId != null) {
+                    executeUpdate(conn, "UPDATE users SET is_active = ? WHERE id = ?", active, userId);
+                }
+                conn.commit();
+                return updated > 0;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            log.error("Không thể cập nhật trạng thái nhân viên {}", staffId, e);
+            throw new com.cinema.util.DataAccessException("Lỗi cập nhật trạng thái nhân viên: " + friendlyMessage(e), e);
+        }
     }
 
     private Staff mapRow(ResultSet rs) throws SQLException {

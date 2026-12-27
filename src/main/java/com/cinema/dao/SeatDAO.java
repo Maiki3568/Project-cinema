@@ -53,6 +53,9 @@ public class SeatDAO extends BaseDAO {
                         WHERE ss.seat_id = ? AND ss.status = ? AND st.start_time > NOW()
                         """, newStatus, seatId, oldStatus);
                 conn.commit();
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;
@@ -77,6 +80,9 @@ public class SeatDAO extends BaseDAO {
                         WHERE ss.seat_id = ? AND ss.status IN ('AVAILABLE', 'UNDER_REPAIR') AND st.start_time > NOW()
                         """, PricingService.seatSurcharge(type), seatId);
                 conn.commit();
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;
@@ -94,6 +100,11 @@ public class SeatDAO extends BaseDAO {
      * Existing seats are updated in place to preserve FK history.
      */
     public void saveLayout(int theaterId, int rowCount, int colsPerRow, Set<String> vipRows, Set<String> brokenLabels) {
+        saveLayout(theaterId, rowCount, colsPerRow, vipRows, brokenLabels, Set.of());
+    }
+
+    public void saveLayout(int theaterId, int rowCount, int colsPerRow, Set<String> vipRows,
+                           Set<String> brokenLabels, Set<String> extraVipSeatLabels) {
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -106,6 +117,34 @@ public class SeatDAO extends BaseDAO {
                     return s;
                 }, theaterId);
 
+                // Identify seats outside the new grid
+                java.util.List<Integer> outOfRangeIds = new java.util.ArrayList<>();
+                for (Seat s : existing) {
+                    int rIdx = s.getRowLabel().charAt(0) - 'A';
+                    if (s.getRowLabel().length() != 1 || rIdx < 0 || rIdx >= rowCount || s.getSeatNumber() > colsPerRow) {
+                        outOfRangeIds.add(s.getId());
+                    }
+                }
+
+                // Refuse shrinking if any removed seat is reserved/booked or has tickets on a future showtime
+                if (!outOfRangeIds.isEmpty()) {
+                    String placeholders = String.join(",", java.util.Collections.nCopies(outOfRangeIds.size(), "?"));
+                    Integer blockedCount = queryOne(conn,
+                            "SELECT COUNT(*) FROM showtime_seats ss "
+                                    + "JOIN showtimes st ON st.id = ss.showtime_id "
+                                    + "WHERE ss.seat_id IN (" + placeholders + ") "
+                                    + "  AND st.start_time > NOW() "
+                                    + "  AND (ss.status IN ('RESERVED', 'BOOKED') "
+                                    + "       OR EXISTS (SELECT 1 FROM tickets t WHERE t.showtime_seat_id = ss.id))",
+                            rs -> rs.getInt(1),
+                            outOfRangeIds.toArray());
+                    if (blockedCount != null && blockedCount > 0) {
+                        throw new com.cinema.util.ConflictException(
+                                "Không thể thu nhỏ sơ đồ ghế vì có ghế bị bỏ đang được giữ, đã bán hoặc đã có lịch sử vé ở suất chiếu tương lai.");
+                    }
+                }
+
+                Set<String> extraVip = extraVipSeatLabels != null ? extraVipSeatLabels : Set.of();
                 try (PreparedStatement upsert = conn.prepareStatement("""
                         INSERT INTO seats (row_label, seat_number, seat_type, is_broken, is_active, theater_id)
                         VALUES (?, ?, ?, ?, TRUE, ?)
@@ -116,9 +155,10 @@ public class SeatDAO extends BaseDAO {
                         """)) {
                     for (int r = 0; r < rowCount; r++) {
                         String rowLabel = String.valueOf((char) ('A' + r));
-                        SeatType type = vipRows.contains(rowLabel) ? SeatType.VIP : SeatType.REGULAR;
                         for (int c = 1; c <= colsPerRow; c++) {
                             String label = rowLabel + c;
+                            SeatType type = (vipRows.contains(rowLabel) || extraVip.contains(label))
+                                    ? SeatType.VIP : SeatType.REGULAR;
                             boolean broken = brokenLabels.contains(label);
                             upsert.setString(1, rowLabel);
                             upsert.setInt(2, c);
@@ -131,17 +171,53 @@ public class SeatDAO extends BaseDAO {
                     upsert.executeBatch();
                 }
 
-                // Deactivate out-of-range seats
-                for (Seat s : existing) {
-                    int rIdx = s.getRowLabel().charAt(0) - 'A';
-                    if (s.getRowLabel().length() != 1 || rIdx < 0 || rIdx >= rowCount || s.getSeatNumber() > colsPerRow) {
-                        executeUpdate(conn, "UPDATE seats SET is_active = FALSE WHERE id = ?", s.getId());
-                    }
+                // Deactivate out-of-range seats and remove them from future showtimes
+                if (!outOfRangeIds.isEmpty()) {
+                    String placeholders = String.join(",", java.util.Collections.nCopies(outOfRangeIds.size(), "?"));
+                    executeUpdate(conn,
+                            "DELETE ss FROM showtime_seats ss "
+                                    + "JOIN showtimes st ON st.id = ss.showtime_id "
+                                    + "WHERE ss.seat_id IN (" + placeholders + ") AND st.start_time > NOW()",
+                            outOfRangeIds.toArray());
+                    executeUpdate(conn,
+                            "UPDATE seats SET is_active = FALSE WHERE id IN (" + placeholders + ")",
+                            outOfRangeIds.toArray());
                 }
+
+                // Add any newly created active seats to all future showtimes of this theater
+                executeUpdate(conn, """
+                        INSERT INTO showtime_seats (price_modifier, status, seat_id, showtime_id)
+                        SELECT
+                          CASE WHEN s.seat_type = 'VIP' THEN ? ELSE 0 END,
+                          CASE WHEN s.is_broken = TRUE THEN 'UNDER_REPAIR' ELSE 'AVAILABLE' END,
+                          s.id,
+                          st.id
+                        FROM seats s
+                        JOIN showtimes st ON st.theater_id = s.theater_id
+                        WHERE s.theater_id = ? AND s.is_active = TRUE AND st.start_time > NOW()
+                          AND NOT EXISTS (
+                            SELECT 1 FROM showtime_seats ss WHERE ss.showtime_id = st.id AND ss.seat_id = s.id
+                          )
+                        """, PricingService.VIP_SURCHARGE, theaterId);
+
+                // Sync VIP surcharge and broken status on unsold seats of future showtimes
+                executeUpdate(conn, """
+                        UPDATE showtime_seats ss
+                        JOIN seats s ON s.id = ss.seat_id
+                        JOIN showtimes st ON st.id = ss.showtime_id
+                        SET ss.price_modifier = CASE WHEN s.seat_type = 'VIP' THEN ? ELSE 0 END,
+                            ss.status = CASE WHEN s.is_broken = TRUE THEN 'UNDER_REPAIR' ELSE 'AVAILABLE' END
+                        WHERE s.theater_id = ? AND s.is_active = TRUE
+                          AND st.start_time > NOW()
+                          AND ss.status IN ('AVAILABLE', 'UNDER_REPAIR')
+                        """, PricingService.VIP_SURCHARGE, theaterId);
 
                 int totalActive = rowCount * colsPerRow;
                 executeUpdate(conn, "UPDATE theaters SET total_seats = ? WHERE id = ?", totalActive, theaterId);
                 conn.commit();
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;

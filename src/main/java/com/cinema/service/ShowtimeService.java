@@ -56,6 +56,11 @@ public class ShowtimeService {
         try (Connection conn = DatabaseManager.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                showtimeDAO.lockTheater(conn, theaterId);
+                LocalDateTime dbNow = showtimeDAO.getDbNow(conn);
+                if (startTime.isBefore(dbNow)) {
+                    throw new ValidationException("Không thể tạo suất chiếu ở thời điểm quá khứ.");
+                }
                 Showtime conflict = showtimeDAO.findConflicting(conn, theaterId, startTime, endTime, CLEANING_BUFFER_MINUTES, null);
                 if (conflict != null) {
                     throw new ConflictException(buildConflictMessage(conflict));
@@ -89,6 +94,9 @@ public class ShowtimeService {
                                LocalDateTime startTime, BigDecimal basePrice, boolean active) {
         AuthorizationService.requireAdmin(actor);
         validateBasic(movieId, theaterId, startTime, basePrice);
+        if (startTime.isBefore(LocalDateTime.now())) {
+            throw new ValidationException("Không thể tạo suất chiếu ở thời điểm quá khứ.");
+        }
 
         Movie movie = movieDAO.findById(movieId);
         if (movie == null) throw new ValidationException("Không tìm thấy phim đã chọn.");
@@ -97,8 +105,20 @@ public class ShowtimeService {
         try (Connection conn = DatabaseManager.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                showtimeDAO.lockTheater(conn, theaterId);
                 Showtime existing = showtimeDAO.findById(conn, showtimeId);
                 if (existing == null) throw new ValidationException("Không tìm thấy suất chiếu.");
+                boolean detailsChanged = existing.getMovieId() != movieId
+                        || existing.getTheaterId() != theaterId
+                        || !existing.getStartTime().equals(startTime)
+                        || existing.getBasePrice().compareTo(basePrice) != 0;
+                if (showtimeDAO.hasBookings(conn, showtimeId) && detailsChanged) {
+                    throw new ConflictException("Suất chiếu đã có vé đặt, không thể đổi phim, phòng, giờ chiếu hoặc giá cơ bản.");
+                }
+                if (!existing.getStartTime().equals(startTime) && startTime.isBefore(showtimeDAO.getDbNow(conn))) {
+                    throw new ValidationException("Không thể đổi giờ chiếu về thời điểm quá khứ.");
+                }
+                boolean theaterChanged = existing.getTheaterId() != theaterId;
                 if (active) {
                     Showtime conflict = showtimeDAO.findConflicting(conn, theaterId, startTime, endTime,
                             CLEANING_BUFFER_MINUTES, showtimeId);
@@ -113,6 +133,9 @@ public class ShowtimeService {
                 existing.setBasePrice(basePrice);
                 existing.setActive(active);
                 showtimeDAO.update(conn, existing);
+                if (theaterChanged) {
+                    showtimeSeatDAO.deleteByShowtimeId(conn, showtimeId);
+                }
                 showtimeSeatDAO.populateForShowtime(conn, showtimeId, theaterId);
                 conn.commit();
             } catch (RuntimeException e) {

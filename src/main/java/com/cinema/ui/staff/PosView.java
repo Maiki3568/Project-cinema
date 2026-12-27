@@ -63,6 +63,8 @@ public class PosView {
     private final Map<Integer, Integer> foodQty = new LinkedHashMap<>();
     private Promotion appliedPromo;
     private BigDecimal currentTotal = BigDecimal.ZERO;
+    private final java.util.concurrent.atomic.AtomicLong showtimeReqSeq = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong seatReqSeq = new java.util.concurrent.atomic.AtomicLong();
 
     private final SeatMapPane seatMapPane;
     private final VBox seatHost = new VBox();
@@ -104,7 +106,9 @@ public class PosView {
                 setText(empty || item == null ? "" : formatShowtime(item));
             }
         });
+        datePicker.setId("posDatePicker");
         datePicker.setOnAction(e -> loadShowtimes());
+        showtimePicker.setId("posShowtimePicker");
         showtimePicker.setOnAction(e -> loadSeats());
 
         Button reloadBtn = UiHelper.secondaryBtn("Tải lại", FontAwesomeSolid.SYNC_ALT);
@@ -159,8 +163,10 @@ public class PosView {
         RadioButton rbBank = new RadioButton(PaymentMethod.BANKING.getLabel());
         rbBank.setUserData(PaymentMethod.BANKING); rbBank.setToggleGroup(payGroup);
 
+        cashField.setId("posCashField");
         cashField.setPromptText("Tiền khách đưa (VNĐ)");
         cashField.textProperty().addListener((o, ov, nv) -> recalcChange());
+        changeLbl.setId("posChangeLbl");
         changeLbl.setStyle("-fx-font-weight: 800; -fx-font-size: 16px; -fx-text-fill: #22c55e;");
 
         VBox cashBox = new VBox(6, new Label("Tiền khách đưa (tiền mặt):"), cashField, sumRow("Tiền thối lại:", changeLbl));
@@ -171,6 +177,7 @@ public class PosView {
         });
 
         totalLbl.setStyle("-fx-font-size: 20px; -fx-font-weight: 800; -fx-text-fill: #e53946;");
+        sellBtn.setId("posSellBtn");
         sellBtn.setMaxWidth(Double.MAX_VALUE);
         sellBtn.setOnAction(e -> submitSale());
 
@@ -208,10 +215,12 @@ public class PosView {
     }
 
     private void loadShowtimes() {
+        long seq = showtimeReqSeq.incrementAndGet();
         LocalDate d = datePicker.getValue();
         AsyncTask.run(() -> AppServices.SHOWTIME.findShowtimes(
                 null, actor.getStaffCinemaId(), null, d, true, false),
                 list -> {
+                    if (seq != showtimeReqSeq.get()) return;
                     showtimePicker.getItems().setAll(list);
                     if (!list.isEmpty()) {
                         showtimePicker.getSelectionModel().selectFirst();
@@ -225,12 +234,14 @@ public class PosView {
     private void loadSeats() {
         Showtime st = showtimePicker.getValue();
         if (st == null) return;
+        long seq = seatReqSeq.incrementAndGet();
         selectedSeatIds.clear();
         ticketTypes.clear();
         AsyncTask.run(() -> {
             AppServices.BOOKING.expireOverdueBookings();
             return AppServices.SHOWTIME.getShowtimeSeats(st.getId());
         }, seats -> {
+            if (seq != seatReqSeq.get()) return;
             seatById.clear();
             for (ShowtimeSeat ss : seats) seatById.put(ss.getSeatId(), ss);
             seatMapPane.render(seats);
@@ -254,6 +265,7 @@ public class PosView {
                 n.setStyle("-fx-font-weight: 600;");
                 Region sp = new Region(); HBox.setHgrow(sp, Priority.ALWAYS);
                 Spinner<Integer> spn = new Spinner<>(0, Math.max(0, fi.getStockQuantity()), 0);
+                spn.setId("posFoodSpinner-" + fi.getId());
                 spn.setPrefWidth(80);
                 spn.setDisable(fi.getStockQuantity() <= 0);
                 spn.valueProperty().addListener((o, ov, nv) -> {
@@ -353,14 +365,19 @@ public class PosView {
     }
 
     private void recalcChange() {
-        String raw = cashField.getText().replaceAll("[^0-9]", "");
+        String raw = cashField.getText() != null ? cashField.getText().trim() : "";
         if (raw.isEmpty()) {
             changeLbl.setText("0 ₫");
             changeLbl.setStyle("-fx-font-weight: 800; -fx-font-size: 16px; -fx-text-fill: #94a3b8;");
             return;
         }
         try {
-            BigDecimal received = new BigDecimal(raw);
+            BigDecimal received = FormatUtil.parseMoney(raw);
+            if (received.compareTo(BigDecimal.ZERO) < 0) {
+                changeLbl.setText("Không hợp lệ");
+                changeLbl.setStyle("-fx-font-weight: 800; -fx-font-size: 16px; -fx-text-fill: #f87171;");
+                return;
+            }
             BigDecimal diff = received.subtract(currentTotal);
             if (diff.compareTo(BigDecimal.ZERO) < 0) {
                 changeLbl.setText("Thiếu " + FormatUtil.money(diff.abs()));
@@ -371,6 +388,7 @@ public class PosView {
             }
         } catch (NumberFormatException ignored) {
             changeLbl.setText("Không hợp lệ");
+            changeLbl.setStyle("-fx-font-weight: 800; -fx-font-size: 16px; -fx-text-fill: #f87171;");
         }
     }
 
@@ -380,13 +398,18 @@ public class PosView {
         PaymentMethod method = (PaymentMethod) payGroup.getSelectedToggle().getUserData();
         BigDecimal cashReceived = null;
         if (method == PaymentMethod.CASH) {
-            String raw = cashField.getText().replaceAll("[^0-9]", "");
+            String raw = cashField.getText() != null ? cashField.getText().trim() : "";
             if (raw.isEmpty()) {
                 UiHelper.toastWarning("Vui lòng nhập số tiền khách đưa.");
                 return;
             }
-            cashReceived = new BigDecimal(raw);
-            if (cashReceived.compareTo(currentTotal) < 0) {
+            try {
+                cashReceived = FormatUtil.parseMoney(raw);
+            } catch (NumberFormatException ex) {
+                UiHelper.toastWarning("Số tiền khách đưa không hợp lệ.");
+                return;
+            }
+            if (cashReceived.compareTo(BigDecimal.ZERO) < 0 || cashReceived.compareTo(currentTotal) < 0) {
                 UiHelper.toastWarning("Tiền khách đưa chưa đủ tổng tiền.");
                 return;
             }
@@ -401,11 +424,10 @@ public class PosView {
 
         sellBtn.setDisable(true);
         sellBtn.setText("Đang xuất vé...");
-        AsyncTask.run(() -> {
-            Booking pending = AppServices.BOOKING.holdSeatsAndCreateBooking(
-                    actor, st.getId(), seats, foods, promo, true, custNameField.getText(), custPhoneField.getText());
-            return AppServices.BOOKING.payBooking(actor, pending.getId(), method, finalCash);
-        }, paid -> {
+        AsyncTask.run(() -> AppServices.BOOKING.createAndPayCounterSale(
+                actor, st.getId(), seats, foods, promo,
+                custNameField.getText(), custPhoneField.getText(), method, finalCash),
+                paid -> {
             sellBtn.setDisable(false);
             sellBtn.setText("Xuất vé & Thanh toán");
             UiHelper.toastSuccess("Bán vé thành công! Mã đơn: " + paid.getBookingCode());

@@ -88,6 +88,7 @@ public class AdminCinemasView {
         root.setPadding(new Insets(18));
 
         TabPane tabs = new TabPane();
+        tabs.setId("adminCinemasTabPane");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
@@ -253,15 +254,18 @@ public class AdminCinemasView {
 
         HBox row1 = new HBox(12);
         row1.setAlignment(Pos.CENTER_LEFT);
+        designerTheaterBox.setId("designerTheaterBox");
         designerTheaterBox.setPromptText("Chọn phòng chiếu...");
         designerTheaterBox.setPrefWidth(260);
         designerTheaterBox.setOnAction(e -> loadDesignerSeats());
         rowsSpinner.setPrefWidth(80);
         colsSpinner.setPrefWidth(80);
+        vipRowsField.setId("designerVipRowsField");
         vipRowsField.setPrefWidth(110);
         vipRowsField.setPromptText("VD: D,E,F");
 
         Button applyGridBtn = UiHelper.primaryBtn("Áp dụng lưới ghế", FontAwesomeSolid.TH);
+        applyGridBtn.setId("designerApplyGridBtn");
         applyGridBtn.setOnAction(e -> applySeatLayout());
 
         row1.getChildren().addAll(
@@ -274,6 +278,7 @@ public class AdminCinemasView {
 
         ToggleGroup tg = new ToggleGroup();
         modeBroken.setToggleGroup(tg);
+        modeVip.setId("designerModeVipRadio");
         modeVip.setToggleGroup(tg);
         modeBroken.setSelected(true);
         HBox row2 = new HBox(18, new Label("Khi nhấn vào ghế:"), modeBroken, modeVip);
@@ -342,11 +347,15 @@ public class AdminCinemasView {
         }
         Map<String, List<Seat>> byRow = new TreeMap<>();
         int maxCol = 0;
-        Set<String> vipRows = new LinkedHashSet<>();
         for (Seat s : seats) {
             byRow.computeIfAbsent(s.getRowLabel(), k -> new ArrayList<>()).add(s);
             if (s.getSeatNumber() > maxCol) maxCol = s.getSeatNumber();
-            if (s.getSeatType() == SeatType.VIP) vipRows.add(s.getRowLabel());
+        }
+        Set<String> vipRows = new LinkedHashSet<>();
+        for (Map.Entry<String, List<Seat>> en : byRow.entrySet()) {
+            boolean allVip = !en.getValue().isEmpty()
+                    && en.getValue().stream().allMatch(s -> s.getSeatType() == SeatType.VIP);
+            if (allVip) vipRows.add(en.getKey());
         }
         rowsSpinner.getValueFactory().setValue(Math.min(20, byRow.size()));
         colsSpinner.getValueFactory().setValue(Math.min(20, maxCol));
@@ -370,6 +379,7 @@ public class AdminCinemasView {
 
             for (Seat s : en.getValue()) {
                 Button btn = new Button(s.isBroken() ? "✕" : s.getSeatLabel());
+                btn.setId("designerSeat-" + s.getSeatLabel());
                 btn.getStyleClass().add("seat-btn");
                 if (s.isBroken()) {
                     btn.getStyleClass().add("seat-broken");
@@ -421,12 +431,16 @@ public class AdminCinemasView {
                 .filter(Seat::isBroken)
                 .map(Seat::getSeatLabel)
                 .collect(Collectors.toSet());
+        Set<String> extraVipSeatLabels = currentSeats.stream()
+                .filter(s -> s.getSeatType() == SeatType.VIP && !vipRows.contains(s.getRowLabel()))
+                .map(Seat::getSeatLabel)
+                .collect(Collectors.toSet());
 
         if (!UiHelper.confirm(root.getScene().getWindow(), "Cập nhật sơ đồ ghế",
                 "Áp dụng lưới " + rows + " hàng × " + cols + " ghế (" + (rows * cols) + " ghế) cho phòng '" + t.getName() + "'?",
                 "Áp dụng", false)) return;
 
-        AsyncTask.runVoid(() -> AppServices.CATALOG.saveSeatLayout(actor, t.getId(), rows, cols, vipRows, brokenLabels),
+        AsyncTask.runVoid(() -> AppServices.CATALOG.saveSeatLayout(actor, t.getId(), rows, cols, vipRows, brokenLabels, extraVipSeatLabels),
                 () -> {
                     UiHelper.toastSuccess("Đã lưu sơ đồ ghế thành công!");
                     refreshAll();

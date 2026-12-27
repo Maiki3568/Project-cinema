@@ -114,7 +114,11 @@ public class MyBookingsView {
         HBox actions = new HBox(10);
         actions.setAlignment(Pos.CENTER_RIGHT);
 
-        Button viewBtn = UiHelper.secondaryBtn("Chi tiết / QR / PDF", FontAwesomeSolid.QRCODE);
+        boolean isPaid = b.getPaymentStatus() == BookingStatus.PAID;
+        Button viewBtn = UiHelper.secondaryBtn(
+                isPaid ? "Chi tiết / QR / PDF" : "Xem chi tiết",
+                isPaid ? FontAwesomeSolid.QRCODE : FontAwesomeSolid.EYE);
+        viewBtn.setId("bookingViewBtn-" + b.getId());
         viewBtn.getStyleClass().add("btn-sm");
         viewBtn.setOnAction(e -> AsyncTask.run(() -> AppServices.BOOKING.getBookingDetail(user, b.getId()),
                 full -> TicketReceiptDialog.show(root.getScene().getWindow(), full),
