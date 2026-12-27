@@ -65,6 +65,7 @@ public class AdminGenresView {
     }
 
     private void setupTable() {
+        table.setId("adminGenresTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<Genre, Number> cId = new TableColumn<>("ID");
@@ -117,6 +118,8 @@ public class AdminGenresView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 Genre g = getTableView().getItems().get(getIndex());
+                editBtn.setId("editGenreBtn-" + g.getId());
+                toggleBtn.setId("toggleGenreBtn-" + g.getId());
                 toggleBtn.setText(g.isActive() ? "Ngừng" : "Mở lại");
                 toggleBtn.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggleBtn.getStyleClass().add(g.isActive() ? "btn-danger" : "btn-success");
@@ -147,17 +150,20 @@ public class AdminGenresView {
         box.setPadding(new Insets(20));
 
         TextField nameField = new TextField(existing != null ? existing.getName() : "");
+        nameField.setId("genreNameField");
         nameField.setPromptText("Ví dụ: Hành động, Hài...");
         Label errLbl = new Label();
         errLbl.getStyleClass().add("field-error");
 
         TextArea descArea = new TextArea(existing != null && existing.getDescription() != null ? existing.getDescription() : "");
+        descArea.setId("genreDescArea");
         descArea.setPrefRowCount(3);
         descArea.setWrapText(true);
         CheckBox activeChk = new CheckBox("Đang hoạt động");
         activeChk.setSelected(existing == null || existing.isActive());
 
         Button saveBtn = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        saveBtn.setId("genreSaveBtn");
         Button cancelBtn = UiHelper.secondaryBtn("Hủy", null);
         cancelBtn.setOnAction(e -> dialog.close());
         saveBtn.setOnAction(e -> {

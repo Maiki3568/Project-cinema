@@ -221,6 +221,8 @@ public class AdminMoviesView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 Movie m = getTableView().getItems().get(getIndex());
+                editBtn.setId("editMovieBtn-" + m.getId());
+                toggleBtn.setId("toggleMovieBtn-" + m.getId());
                 toggleBtn.setText(m.isActive() ? "Ngừng" : "Mở lại");
                 toggleBtn.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggleBtn.getStyleClass().add(m.isActive() ? "btn-danger" : "btn-success");

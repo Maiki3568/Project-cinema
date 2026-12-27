@@ -127,6 +127,8 @@ public class AdminStaffView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 Staff s = getTableView().getItems().get(getIndex());
+                edit.setId("editStaffBtn-" + s.getId());
+                toggle.setId("toggleStaffBtn-" + s.getId());
                 toggle.setText(s.isActive() ? "Ngừng" : "Mở lại");
                 toggle.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggle.getStyleClass().add(s.isActive() ? "btn-danger" : "btn-success");
@@ -173,6 +175,7 @@ public class AdminStaffView {
         TextField email = new TextField(existing != null && existing.getEmail() != null ? existing.getEmail() : "");
         email.setId("staffEmailField");
         TextField phone = new TextField(existing != null && existing.getPhone() != null ? existing.getPhone() : "");
+        phone.setId("staffPhoneField");
         CheckBox active = new CheckBox("Đang làm việc");
         active.setSelected(existing == null || existing.isActive());
 

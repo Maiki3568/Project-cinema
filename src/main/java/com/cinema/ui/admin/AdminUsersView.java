@@ -145,6 +145,8 @@ public class AdminUsersView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 User u = getTableView().getItems().get(getIndex());
+                roleBtn.setId("userRoleBtn-" + u.getUsername());
+                pwBtn.setId("userPwBtn-" + u.getUsername());
                 lockBtn.setId("userLockBtn-" + u.getUsername());
                 lockBtn.setText(u.isActive() ? "Khóa" : "Mở");
                 lockBtn.getStyleClass().removeAll("btn-danger", "btn-success");
@@ -180,10 +182,12 @@ public class AdminUsersView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(18));
         ComboBox<UserRole> rb = new ComboBox<>();
+        rb.setId("userRoleCombo");
         rb.getItems().addAll(UserRole.values());
         rb.setValue(u.getRole());
         rb.setMaxWidth(Double.MAX_VALUE);
         Button save = UiHelper.primaryBtn("Cập nhật", FontAwesomeSolid.SAVE);
+        save.setId("userRoleSaveBtn");
         Button cancel = UiHelper.secondaryBtn("Hủy", null);
         cancel.setOnAction(e -> d.close());
         save.setOnAction(e -> AsyncTask.runVoid(() -> AppServices.CATALOG.updateUserRole(actor, u.getId(), rb.getValue()),
@@ -203,12 +207,15 @@ public class AdminUsersView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(18));
         PasswordField pw1 = new PasswordField();
+        pw1.setId("userPw1Field");
         pw1.setPromptText("Mật khẩu mới (8–100 ký tự)");
         PasswordField pw2 = new PasswordField();
+        pw2.setId("userPw2Field");
         pw2.setPromptText("Nhập lại mật khẩu mới");
         Label err = new Label();
         err.getStyleClass().add("field-error");
         Button save = UiHelper.primaryBtn("Đặt lại mật khẩu", FontAwesomeSolid.KEY);
+        save.setId("userPwSaveBtn");
         Button cancel = UiHelper.secondaryBtn("Hủy", null);
         cancel.setOnAction(e -> d.close());
         save.setOnAction(e -> {

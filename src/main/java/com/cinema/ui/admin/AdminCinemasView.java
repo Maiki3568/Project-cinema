@@ -128,6 +128,7 @@ public class AdminCinemasView {
         cName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
         TableColumn<City, Boolean> cSt = activeCol(City::isActive);
         TableColumn<City, Void> cAct = actionCol(
+                "city", City::getId,
                 this::openCityDialog,
                 c -> {
                     boolean next = !c.isActive();
@@ -166,6 +167,7 @@ public class AdminCinemasView {
         addBtn.setOnAction(e -> openCinemaDialog(null));
         bar.getChildren().addAll(cinemaSearch, cinemaCityFilter, sp, addBtn);
 
+        cinemaTable.setId("adminCinemasTable");
         cinemaTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<Cinema, String> cName = new TableColumn<>("Tên rạp");
         cName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
@@ -175,6 +177,7 @@ public class AdminCinemasView {
         cCity.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getCityName()));
         TableColumn<Cinema, Boolean> cSt = activeCol(Cinema::isActive);
         TableColumn<Cinema, Void> cAct = actionCol(
+                "cinema", Cinema::getId,
                 this::openCinemaDialog,
                 c -> {
                     boolean next = !c.isActive();
@@ -213,6 +216,7 @@ public class AdminCinemasView {
         addBtn.setOnAction(e -> openTheaterDialog(null));
         bar.getChildren().addAll(theaterSearch, theaterCinemaFilter, sp, addBtn);
 
+        theaterTable.setId("adminTheatersTable");
         theaterTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<Theater, String> cName = new TableColumn<>("Phòng chiếu");
         cName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
@@ -225,6 +229,7 @@ public class AdminCinemasView {
         cSeats.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().getTotalSeats()));
         TableColumn<Theater, Boolean> cSt = activeCol(Theater::isActive);
         TableColumn<Theater, Void> cAct = actionCol(
+                "theater", Theater::getId,
                 this::openTheaterDialog,
                 t -> {
                     boolean next = !t.isActive();
@@ -541,7 +546,9 @@ public class AdminCinemasView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(18));
         TextField name = new TextField(existing != null ? existing.getName() : "");
+        name.setId("cinemaNameField");
         TextField addr = new TextField(existing != null ? existing.getAddress() : "");
+        addr.setId("cinemaAddrField");
         ComboBox<City> cityBox = new ComboBox<>();
         cityBox.getItems().addAll(cachedCities);
         cityBox.setMaxWidth(Double.MAX_VALUE);
@@ -556,6 +563,7 @@ public class AdminCinemasView {
         active.setSelected(existing == null || existing.isActive());
 
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("cinemaSaveBtn");
         save.setOnAction(e -> {
             if (name.getText().trim().isEmpty() || addr.getText().trim().isEmpty()) {
                 err.setText("Vui lòng nhập đầy đủ tên rạp và địa chỉ.");
@@ -580,6 +588,7 @@ public class AdminCinemasView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(18));
         TextField name = new TextField(existing != null ? existing.getName() : "");
+        name.setId("theaterNameField");
         ComboBox<Cinema> cinBox = new ComboBox<>();
         cinBox.getItems().addAll(cachedCinemas);
         cinBox.setMaxWidth(Double.MAX_VALUE);
@@ -598,6 +607,7 @@ public class AdminCinemasView {
         active.setSelected(existing == null || existing.isActive());
 
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("theaterSaveBtn");
         save.setOnAction(e -> {
             if (name.getText().trim().isEmpty() || cinBox.getValue() == null) {
                 err.setText("Vui lòng nhập tên phòng và chọn rạp.");
@@ -631,7 +641,9 @@ public class AdminCinemasView {
         return col;
     }
 
-    private <T> TableColumn<T, Void> actionCol(java.util.function.Consumer<T> onEdit,
+    private <T> TableColumn<T, Void> actionCol(String idPrefix,
+                                               java.util.function.ToIntFunction<T> idFn,
+                                               java.util.function.Consumer<T> onEdit,
                                                java.util.function.Consumer<T> onToggle,
                                                java.util.function.Predicate<T> isActiveFn) {
         TableColumn<T, Void> col = new TableColumn<>("Thao tác");
@@ -650,6 +662,9 @@ public class AdminCinemasView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 T row = getTableView().getItems().get(getIndex());
+                int id = idFn.applyAsInt(row);
+                editBtn.setId(idPrefix + "EditBtn-" + id);
+                toggleBtn.setId(idPrefix + "ToggleBtn-" + id);
                 boolean act = isActiveFn.test(row);
                 toggleBtn.setText(act ? "Ngừng" : "Mở lại");
                 toggleBtn.getStyleClass().removeAll("btn-danger", "btn-success");

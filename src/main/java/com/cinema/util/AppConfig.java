@@ -43,8 +43,13 @@ public class AppConfig {
     }
 
     public static AppConfig forTest(String url, String user, String password) {
+        String envTestUrl = System.getenv("CINEMA_TEST_DB_URL");
+        String effectiveUrl = (envTestUrl != null && !envTestUrl.isBlank()) ? envTestUrl.trim() : url;
+        if (effectiveUrl == null || !effectiveUrl.contains("/cinema_desktop_test")) {
+            throw new IllegalArgumentException("SAFETY ABORT: test DB URL must target cinema_desktop_test, got: " + effectiveUrl);
+        }
         AppConfig cfg = new AppConfig(Path.of("target/test-config.properties"));
-        cfg.dbUrl = url;
+        cfg.dbUrl = effectiveUrl;
         cfg.dbUser = user;
         cfg.dbPassword = password;
         return cfg;

@@ -134,6 +134,7 @@ public class AdminFoodView {
                 if (empty) { setGraphic(null); return; }
                 FoodItem fi = getTableView().getItems().get(getIndex());
                 edit.setId("editFoodItemBtn-" + fi.getId());
+                toggle.setId("toggleFoodItemBtn-" + fi.getId());
                 toggle.setText(fi.isActive() ? "Ngừng" : "Mở bán");
                 toggle.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggle.getStyleClass().add(fi.isActive() ? "btn-danger" : "btn-success");
@@ -211,6 +212,8 @@ public class AdminFoodView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 Food f = getTableView().getItems().get(getIndex());
+                edit.setId("editFoodBtn-" + f.getId());
+                toggle.setId("toggleFoodBtn-" + f.getId());
                 toggle.setText(f.isAvailable() ? "Ngừng" : "Mở lại");
                 toggle.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggle.getStyleClass().add(f.isAvailable() ? "btn-danger" : "btn-success");
@@ -275,6 +278,7 @@ public class AdminFoodView {
         cat.setValue(existing != null ? existing.getCategory() : "Bắp rang");
         cat.setMaxWidth(Double.MAX_VALUE);
         TextArea desc = new TextArea(existing != null && existing.getDescription() != null ? existing.getDescription() : "");
+        desc.setId("foodDescArea");
         desc.setPrefRowCount(3);
         desc.setWrapText(true);
         CheckBox avail = new CheckBox("Đang bán");

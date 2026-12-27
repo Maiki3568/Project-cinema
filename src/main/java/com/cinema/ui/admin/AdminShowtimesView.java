@@ -217,6 +217,7 @@ public class AdminShowtimesView {
                 }
                 Showtime s = getTableView().getItems().get(getIndex());
                 editBtn.setId("editShowtimeBtn-" + s.getId());
+                delBtn.setId("delShowtimeBtn-" + s.getId());
                 setGraphic(box);
             }
         });

@@ -129,6 +129,8 @@ public class AdminPromotionsView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 Promotion p = getTableView().getItems().get(getIndex());
+                edit.setId("editPromoBtn-" + p.getId());
+                toggle.setId("togglePromoBtn-" + p.getId());
                 toggle.setText(p.isActive() ? "Tắt" : "Bật");
                 toggle.getStyleClass().removeAll("btn-danger", "btn-success");
                 toggle.getStyleClass().add(p.isActive() ? "btn-danger" : "btn-success");
