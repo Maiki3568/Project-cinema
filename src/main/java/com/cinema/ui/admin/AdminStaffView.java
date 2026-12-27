@@ -56,6 +56,7 @@ public class AdminStaffView {
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
         Button addBtn = UiHelper.primaryBtn("Thêm nhân viên", FontAwesomeSolid.USER_PLUS);
+        addBtn.setId("adminAddStaffBtn");
         addBtn.setOnAction(e -> openDialog(null));
         bar.getChildren().addAll(searchField, searchBtn, sp, addBtn);
 
@@ -77,6 +78,7 @@ public class AdminStaffView {
     }
 
     private void setupTable() {
+        table.setId("adminStaffTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<Staff, String> cName = new TableColumn<>("Họ tên");
         cName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getFullName()));
@@ -152,6 +154,7 @@ public class AdminStaffView {
         box.setPadding(new Insets(18));
 
         TextField name = new TextField(existing != null ? existing.getFullName() : "");
+        name.setId("staffNameField");
         ComboBox<Cinema> cinBox = new ComboBox<>();
         cinBox.getItems().addAll(cinemas);
         cinBox.setMaxWidth(Double.MAX_VALUE);
@@ -168,13 +171,16 @@ public class AdminStaffView {
         roleField.setMaxWidth(Double.MAX_VALUE);
 
         TextField email = new TextField(existing != null && existing.getEmail() != null ? existing.getEmail() : "");
+        email.setId("staffEmailField");
         TextField phone = new TextField(existing != null && existing.getPhone() != null ? existing.getPhone() : "");
         CheckBox active = new CheckBox("Đang làm việc");
         active.setSelected(existing == null || existing.isActive());
 
         TextField newUsername = new TextField();
+        newUsername.setId("staffUserField");
         newUsername.setPromptText("Để trống nếu chỉ tạo hồ sơ (≥ 5 ký tự)");
         PasswordField newPassword = new PasswordField();
+        newPassword.setId("staffPassField");
         newPassword.setPromptText("Mật khẩu ≥ 8 ký tự");
 
         Label err = new Label();
@@ -199,6 +205,7 @@ public class AdminStaffView {
         }
 
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("staffSaveBtn");
         Button cancel = UiHelper.secondaryBtn("Hủy", null);
         cancel.setOnAction(e -> d.close());
         save.setOnAction(e -> {

@@ -592,6 +592,155 @@ class CinemaGuiUiTest {
         verifyNonPaidDialog(robot, refunded, "05-refunded-dialog");
     }
 
+    @Test
+    @Order(8)
+    void testL22c_posSeatRequestSeqIgnoresLateResponse(FxRobot robot) throws Exception {
+        LocalDate tomorrow = LocalDate.now().plusDays(1);
+        Showtime st1 = demoShowtime; // 19:00 Cinema Central Screen 01
+        Showtime st2 = AppServices.SHOWTIME.findShowtimes(null, screen1.getCinemaId(), screen1.getId(), tomorrow, true, false).stream()
+                .filter(s -> s.getId() != st1.getId())
+                .findFirst().orElseThrow(() -> new AssertionError("Need second showtime at Screen 01 tomorrow"));
+
+        // Sell DIFFERENT seats: A1 in st1, B2 in st2
+        bookSeatPaid(st1.getId(), "A1");
+        bookSeatPaid(st2.getId(), "B2");
+
+        java.util.concurrent.CountDownLatch st1Entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch releaseSt1 = new java.util.concurrent.CountDownLatch(1);
+
+        com.cinema.ui.staff.PosView.testSeatLoadDelayHook = showtimeId -> {
+            if (showtimeId == st1.getId()) {
+                st1Entered.countDown();
+                try {
+                    releaseSt1.await(8, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        try {
+            openShell(staff1);
+            waitUntil(() -> lookup(robot, "#posDatePicker") != null && lookup(robot, "#posShowtimePicker") != null,
+                    8_000, "POS loaded");
+
+            setDatePickerValue(robot, "#posDatePicker", tomorrow);
+            waitUntil(() -> {
+                ComboBox<Showtime> cb = lookup(robot, "#posShowtimePicker");
+                return cb != null && cb.getItems().stream().anyMatch(s -> s.getId() == st1.getId())
+                        && cb.getItems().stream().anyMatch(s -> s.getId() == st2.getId());
+            }, 10_000, "POS loaded st1 and st2");
+
+            // Select st1 first -> its background fetch blocks after reading DB (A1 BOOKED)
+            Platform.runLater(() -> {
+                ComboBox<Showtime> cb = lookup(robot, "#posShowtimePicker");
+                cb.getItems().stream().filter(s -> s.getId() == st1.getId()).findFirst().ifPresent(cb::setValue);
+                cb.fireEvent(new ActionEvent());
+            });
+            assertTrue(st1Entered.await(8, java.util.concurrent.TimeUnit.SECONDS), "st1 background load did not enter hook");
+
+            // Rapidly switch to st2 (B2 BOOKED, A1 AVAILABLE)
+            Platform.runLater(() -> {
+                ComboBox<Showtime> cb = lookup(robot, "#posShowtimePicker");
+                cb.getItems().stream().filter(s -> s.getId() == st2.getId()).findFirst().ifPresent(cb::setValue);
+                cb.fireEvent(new ActionEvent());
+            });
+
+            waitUntil(() -> {
+                Button a1 = lookup(robot, "#seat-A1");
+                Button b2 = lookup(robot, "#seat-B2");
+                return a1 != null && b2 != null
+                        && b2.getStyleClass().contains("seat-booked")
+                        && a1.getStyleClass().contains("seat-available");
+            }, 10_000, "POS rendered st2 (B2 BOOKED, A1 AVAILABLE)");
+
+            // Now let stale st1 response finish and attempt to overwrite UI
+            releaseSt1.countDown();
+            Thread.sleep(600);
+            WaitForAsyncUtils.waitForFxEvents();
+
+            Button a1Final = lookup(robot, "#seat-A1");
+            Button b2Final = lookup(robot, "#seat-B2");
+            assertTrue(b2Final.getStyleClass().contains("seat-booked") && b2Final.isDisabled(),
+                    "L22c PosView: Kết quả suất cũ (st1) về muộn đã ghi đè mất B2 BOOKED của st2!");
+            assertTrue(a1Final.getStyleClass().contains("seat-available") && !a1Final.isDisabled(),
+                    "L22c PosView: Kết quả suất cũ (st1) về muộn đã ghi đè A1 thành BOOKED!");
+            saveShot("L22c", "01-pos-after-stale-st1", primaryStage);
+        } finally {
+            releaseSt1.countDown();
+            com.cinema.ui.staff.PosView.testSeatLoadDelayHook = null;
+        }
+    }
+
+    @Test
+    @Order(9)
+    void testL22c_bookingFlowSeatRequestSeqIgnoresLateResponse(FxRobot robot) throws Exception {
+        LocalDate tomorrow = LocalDate.now().plusDays(1);
+        Showtime st1 = demoShowtime;
+        Showtime st2 = AppServices.SHOWTIME.findShowtimes(null, screen1.getCinemaId(), screen1.getId(), tomorrow, true, false).stream()
+                .filter(s -> s.getId() != st1.getId())
+                .findFirst().orElseThrow(() -> new AssertionError("Need second showtime at Screen 01 tomorrow"));
+
+        // Sell DIFFERENT seats: A1 in st1, B2 in st2
+        bookSeatPaid(st1.getId(), "A1");
+        bookSeatPaid(st2.getId(), "B2");
+
+        java.util.concurrent.CountDownLatch st1Entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch releaseSt1 = new java.util.concurrent.CountDownLatch(1);
+
+        BookingFlowView.testSeatLoadDelayHook = (seq, showtimeId) -> {
+            if (showtimeId == st1.getId()) {
+                st1Entered.countDown();
+                try {
+                    releaseSt1.await(8, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        try {
+            BookingFlowView flow = openBookingFlow(customer1, st1);
+            assertTrue(st1Entered.await(8, java.util.concurrent.TimeUnit.SECONDS), "BookingFlow st1 load did not enter hook");
+
+            // Rapidly switch to st2 before st1 finishes
+            Platform.runLater(() -> flow.switchShowtimeForTest(st2));
+
+            waitUntil(() -> {
+                Button a1 = lookup(robot, "#seat-A1");
+                Button b2 = lookup(robot, "#seat-B2");
+                return a1 != null && b2 != null
+                        && b2.getStyleClass().contains("seat-booked")
+                        && a1.getStyleClass().contains("seat-available");
+            }, 10_000, "BookingFlow rendered st2 (B2 BOOKED, A1 AVAILABLE)");
+
+            // Release stale st1 response
+            releaseSt1.countDown();
+            Thread.sleep(600);
+            WaitForAsyncUtils.waitForFxEvents();
+
+            Button a1Final = lookup(robot, "#seat-A1");
+            Button b2Final = lookup(robot, "#seat-B2");
+            assertTrue(b2Final.getStyleClass().contains("seat-booked") && b2Final.isDisabled(),
+                    "L22c BookingFlowView: Kết quả suất cũ (st1) về muộn đã ghi đè mất B2 BOOKED của st2!");
+            assertTrue(a1Final.getStyleClass().contains("seat-available") && !a1Final.isDisabled(),
+                    "L22c BookingFlowView: Kết quả suất cũ (st1) về muộn đã ghi đè A1 thành BOOKED!");
+            saveShot("L22c", "02-booking-after-stale-st1", primaryStage);
+        } finally {
+            releaseSt1.countDown();
+            BookingFlowView.testSeatLoadDelayHook = null;
+        }
+    }
+
+    private void bookSeatPaid(int showtimeId, String seatLabel) {
+        ShowtimeSeat ss = AppServices.SHOWTIME.getShowtimeSeats(showtimeId).stream()
+                .filter(s -> seatLabel.equals(s.getSeatLabel()))
+                .findFirst().orElseThrow();
+        Booking b = AppServices.BOOKING.holdSeatsAndCreateBooking(
+                customer1, showtimeId,
+                List.of(new BookingService.SeatSelection(ss.getSeatId(), TicketType.ADULT)),
+                List.of(), null, false, null, null);
+        AppServices.BOOKING.payBooking(customer1, b.getId(), PaymentMethod.VNPAY, null);
+    }
+
     private void verifyNonPaidDialog(FxRobot robot, Booking b, String shotName) throws Exception {
         Button btn = lookup(robot, "#bookingViewBtn-" + b.getId());
         assertEquals("Xem chi tiết", btn.getText(), "Đơn " + b.getPaymentStatus() + " phải ghi 'Xem chi tiết'");

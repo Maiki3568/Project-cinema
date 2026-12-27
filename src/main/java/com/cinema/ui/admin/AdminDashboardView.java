@@ -92,6 +92,8 @@ public class AdminDashboardView {
         filterBar.getChildren().addAll(lFrom, fromPicker, lTo, toPicker, refreshBtn, last7Btn, last30Btn, sp, statusLbl);
 
         // KPI Row
+        revValue.setId("dashRevValue");
+        ticketsValue.setId("dashTicketsValue");
         HBox kpiRow = new HBox(14);
         VBox k1 = buildKpiCard("TỔNG DOANH THU", revValue, revSub, FontAwesomeSolid.MONEY_BILL_WAVE, Color.web("#22c55e"));
         VBox k2 = buildKpiCard("SỐ VÉ ĐÃ BÁN", ticketsValue, ticketsSub, FontAwesomeSolid.TICKET_ALT, Color.web("#3b82f6"));
@@ -116,6 +118,7 @@ public class AdminDashboardView {
         NumberAxis yAxis = new NumberAxis();
         yAxis.setLabel("Doanh thu (₫)");
         revenueChart = new BarChart<>(xAxis, yAxis);
+        revenueChart.setId("dashRevenueChart");
         revenueChart.setLegendVisible(false);
         revenueChart.setAnimated(false);
         revenueChart.setMinHeight(300);
@@ -155,6 +158,7 @@ public class AdminDashboardView {
     }
 
     private void setupTopTable() {
+        topTable.setId("dashTopTable");
         topTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<ReportDAO.TopMovie, Number> cRank = new TableColumn<>("#");
         cRank.setMaxWidth(60);
@@ -166,7 +170,7 @@ public class AdminDashboardView {
         TableColumn<ReportDAO.TopMovie, Number> cTickets = new TableColumn<>("Số vé đã bán");
         cTickets.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().ticketsSold()));
 
-        TableColumn<ReportDAO.TopMovie, String> cRev = new TableColumn<>("Doanh thu vé");
+        TableColumn<ReportDAO.TopMovie, String> cRev = new TableColumn<>("Doanh thu vé (trước giảm giá, chưa gồm bắp nước)");
         cRev.setCellValueFactory(d -> new SimpleStringProperty(FormatUtil.money(d.getValue().revenue())));
 
         topTable.getColumns().addAll(cRank, cTitle, cTickets, cRev);

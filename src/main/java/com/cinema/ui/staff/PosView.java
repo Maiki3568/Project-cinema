@@ -51,6 +51,8 @@ import java.util.Set;
  * or simulated online payment, and export QR/PDF ticket.
  */
 public class PosView {
+    public static volatile java.util.function.IntConsumer testSeatLoadDelayHook;
+
     private final BorderPane root;
     private final User actor;
 
@@ -237,9 +239,13 @@ public class PosView {
         long seq = seatReqSeq.incrementAndGet();
         selectedSeatIds.clear();
         ticketTypes.clear();
+        int stId = st.getId();
         AsyncTask.run(() -> {
             AppServices.BOOKING.expireOverdueBookings();
-            return AppServices.SHOWTIME.getShowtimeSeats(st.getId());
+            List<ShowtimeSeat> list = AppServices.SHOWTIME.getShowtimeSeats(stId);
+            java.util.function.IntConsumer hook = testSeatLoadDelayHook;
+            if (hook != null) hook.accept(stId);
+            return list;
         }, seats -> {
             if (seq != seatReqSeq.get()) return;
             seatById.clear();

@@ -42,12 +42,16 @@ public class AccountView {
         roleField.setDisable(true);
 
         TextField fullNameField = new TextField(user.getFullName() != null ? user.getFullName() : "");
+        fullNameField.setId("accFullName");
         TextField emailField = new TextField(user.getEmail() != null ? user.getEmail() : "");
+        emailField.setId("accEmail");
         TextField phoneField = new TextField(user.getPhone() != null ? user.getPhone() : "");
+        phoneField.setId("accPhone");
         Label pErr = new Label();
         pErr.getStyleClass().add("field-error");
 
         Button saveProfileBtn = UiHelper.primaryBtn("Lưu hồ sơ", FontAwesomeSolid.SAVE);
+        saveProfileBtn.setId("accSaveProfileBtn");
         saveProfileBtn.setOnAction(e -> {
             pErr.setText("");
             saveProfileBtn.setDisable(true);
@@ -75,12 +79,16 @@ public class AccountView {
         pwTitle.getStyleClass().add("section-title");
 
         PasswordField curPw = new PasswordField();
+        curPw.setId("accCurPw");
         PasswordField newPw = new PasswordField();
+        newPw.setId("accNewPw");
         PasswordField cfmPw = new PasswordField();
+        cfmPw.setId("accCfmPw");
         Label pwErr = new Label();
         pwErr.getStyleClass().add("field-error");
 
         Button changePwBtn = UiHelper.primaryBtn("Cập nhật mật khẩu", FontAwesomeSolid.KEY);
+        changePwBtn.setId("accChangePwBtn");
         changePwBtn.setOnAction(e -> {
             pwErr.setText("");
             changePwBtn.setDisable(true);

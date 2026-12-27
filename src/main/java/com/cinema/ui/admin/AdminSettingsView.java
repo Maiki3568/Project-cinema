@@ -56,6 +56,7 @@ public class AdminSettingsView {
         darkThemeBtn.setGraphic(UiHelper.icon(FontAwesomeSolid.MOON, 13));
         lightThemeBtn.setGraphic(UiHelper.icon(FontAwesomeSolid.SUN, 13));
         resetDemoBtn.setGraphic(UiHelper.icon(FontAwesomeSolid.DATABASE, 13));
+        resetDemoBtn.setId("resetDemoBtn");
 
         testConnBtn.setOnAction(e -> onTestConnection());
         saveDbBtn.setOnAction(e -> onSaveAndReconnect());

@@ -99,6 +99,7 @@ public class AdminShowtimesView {
         HBox.setHgrow(sp, Priority.ALWAYS);
 
         Button addBtn = UiHelper.primaryBtn("Thêm suất chiếu", FontAwesomeSolid.PLUS);
+        addBtn.setId("adminAddShowtimeBtn");
         addBtn.setOnAction(e -> openDialog(null));
 
         bar.getChildren().addAll(dateFilter, cinemaFilter, theaterFilter, movieFilter, includeInactive, clearBtn, sp, addBtn);
@@ -258,11 +259,14 @@ public class AdminShowtimesView {
         theaterBox.setButtonCell(theaterBox.getCellFactory().call(null));
 
         DatePicker dp = new DatePicker(existing != null ? existing.getStartTime().toLocalDate() : LocalDate.now().plusDays(1));
+        dp.setId("showtimeDatePicker");
         dp.setMaxWidth(Double.MAX_VALUE);
         Spinner<Integer> hourSp = new Spinner<>(0, 23, existing != null ? existing.getStartTime().getHour() : 19);
+        hourSp.setId("showtimeHourSpinner");
         hourSp.setEditable(true);
         hourSp.setPrefWidth(80);
         Spinner<Integer> minSp = new Spinner<>(0, 59, existing != null ? existing.getStartTime().getMinute() : 0, 5);
+        minSp.setId("showtimeMinSpinner");
         minSp.setEditable(true);
         minSp.setPrefWidth(80);
         HBox timeRow = new HBox(8, hourSp, new Label(":"), minSp);

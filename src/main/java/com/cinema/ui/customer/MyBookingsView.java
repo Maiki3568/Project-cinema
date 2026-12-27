@@ -136,6 +136,7 @@ public class MyBookingsView {
         } else if (b.getPaymentStatus() == BookingStatus.PAID) {
             if (b.getShowtimeStart() != null && b.getShowtimeStart().isAfter(LocalDateTime.now().plusHours(2))) {
                 Button refundBtn = UiHelper.dangerBtn("Hủy / Hoàn vé", FontAwesomeSolid.UNDO);
+                refundBtn.setId("bookingRefundBtn-" + b.getId());
                 refundBtn.getStyleClass().add("btn-sm");
                 refundBtn.setOnAction(e -> doCancelOrRefund(b,
                         "Bạn muốn hủy vé đã thanh toán và hoàn tiền? Ghế sẽ được trả lại."));
@@ -143,6 +144,7 @@ public class MyBookingsView {
             }
             if (b.getMovieId() != null && b.getShowtimeStart() != null && !b.getShowtimeStart().isAfter(LocalDateTime.now())) {
                 Button revBtn = UiHelper.primaryBtn("Đánh giá phim", FontAwesomeSolid.STAR);
+                revBtn.setId("bookingReviewBtn-" + b.getId());
                 revBtn.getStyleClass().add("btn-sm");
                 revBtn.setOnAction(e -> openReviewDialog(b));
                 actions.getChildren().add(revBtn);
@@ -221,6 +223,7 @@ public class MyBookingsView {
         stars.valueProperty().addListener((o, ov, nv) -> starLbl.setText(nv.intValue() + " sao"));
 
         TextArea cmt = new TextArea();
+        cmt.setId("reviewCommentArea");
         cmt.setPromptText("Chia sẻ cảm nhận của bạn về bộ phim...");
         cmt.setPrefRowCount(4);
 
@@ -229,6 +232,7 @@ public class MyBookingsView {
         err.setWrapText(true);
 
         Button submitBtn = UiHelper.primaryBtn("Gửi đánh giá", FontAwesomeSolid.PAPER_PLANE);
+        submitBtn.setId("reviewSubmitBtn");
         submitBtn.setOnAction(e -> AsyncTask.run(() -> AppServices.REVIEW.submitReview(
                 user, b.getMovieId(), (int) Math.round(stars.getValue()), cmt.getText()),
                 r -> {

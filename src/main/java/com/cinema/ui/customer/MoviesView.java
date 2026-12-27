@@ -56,6 +56,7 @@ public class MoviesView {
         filters.setAlignment(Pos.CENTER_LEFT);
         filters.setPadding(new Insets(16, 22, 12, 22));
 
+        searchField.setId("moviesSearchField");
         searchField.setPromptText("Tìm theo tên phim...");
         searchField.setPrefWidth(260);
         searchField.setOnAction(e -> loadMovies());
@@ -75,6 +76,7 @@ public class MoviesView {
         dateFilter.setOnAction(e -> loadMovies());
 
         Button searchBtn = UiHelper.primaryBtn("Tìm", FontAwesomeSolid.SEARCH);
+        searchBtn.setId("moviesSearchBtn");
         searchBtn.setOnAction(e -> loadMovies());
         Button clearBtn = UiHelper.secondaryBtn("Xóa lọc", FontAwesomeSolid.TIMES);
         clearBtn.setOnAction(e -> {
@@ -182,6 +184,7 @@ public class MoviesView {
         meta.getChildren().addAll(dur, sp, star);
 
         Button bookBtn = UiHelper.primaryBtn("Xem chi tiết & Đặt vé", FontAwesomeSolid.TICKET_ALT);
+        bookBtn.setId("movieCardBtn-" + m.getId());
         bookBtn.setMaxWidth(Double.MAX_VALUE);
         bookBtn.getStyleClass().add("btn-sm");
         Runnable openDetail = () -> navigateSubView.accept(

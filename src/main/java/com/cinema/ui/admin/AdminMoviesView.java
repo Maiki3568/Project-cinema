@@ -95,6 +95,7 @@ public class AdminMoviesView {
         HBox.setHgrow(sp, Priority.ALWAYS);
 
         Button addBtn = UiHelper.primaryBtn("Thêm phim", FontAwesomeSolid.PLUS);
+        addBtn.setId("adminAddMovieBtn");
         addBtn.setOnAction(e -> openMovieDialog(null));
 
         bar.getChildren().addAll(searchField, ratingFilter, showInactiveChk, searchBtn, sp, addBtn);
@@ -120,6 +121,7 @@ public class AdminMoviesView {
     }
 
     private void setupTable() {
+        table.setId("adminMoviesTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<Movie, String> cPoster = new TableColumn<>("Poster");
@@ -247,11 +249,13 @@ public class AdminMoviesView {
         content.setPadding(new Insets(20));
 
         TextField titleField = new TextField(existing != null ? existing.getTitle() : "");
+        titleField.setId("movieTitleField");
         titleField.setPromptText("Nhập tên phim...");
         Label titleErr = new Label();
         titleErr.getStyleClass().add("field-error");
 
         TextField durField = new TextField(existing != null ? String.valueOf(existing.getDurationMinutes()) : "120");
+        durField.setId("movieDurField");
         durField.setPromptText("Phút");
         Label durErr = new Label();
         durErr.getStyleClass().add("field-error");
@@ -336,6 +340,7 @@ public class AdminMoviesView {
         posterBox.getStyleClass().add("card-compact");
 
         Button saveBtn = UiHelper.primaryBtn(existing == null ? "Thêm phim" : "Lưu thay đổi", FontAwesomeSolid.SAVE);
+        saveBtn.setId("movieSaveBtn");
         Button cancelBtn = UiHelper.secondaryBtn("Hủy", null);
         cancelBtn.setOnAction(e -> dialog.close());
         saveBtn.setOnAction(e -> {

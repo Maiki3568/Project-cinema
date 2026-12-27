@@ -17,6 +17,7 @@ public class TicketDAO extends BaseDAO {
               CONCAT(se.row_label, se.seat_number) AS seat_label,
               se.seat_type,
               m.title AS movie_title,
+              c.id AS cinema_id,
               c.name AS cinema_name,
               th.name AS theater_name,
               st.start_time AS showtime_start,
@@ -58,6 +59,14 @@ public class TicketDAO extends BaseDAO {
     }
 
     public List<Ticket> findRecentCheckedIn(int limit) {
+        return findRecentCheckedIn(limit, null);
+    }
+
+    public List<Ticket> findRecentCheckedIn(int limit, Integer cinemaId) {
+        if (cinemaId != null) {
+            return query(BASE_SELECT + " WHERE t.checked_in_at IS NOT NULL AND c.id = ? ORDER BY t.checked_in_at DESC LIMIT ?",
+                    this::mapRow, cinemaId, limit);
+        }
         return query(BASE_SELECT + " WHERE t.checked_in_at IS NOT NULL ORDER BY t.checked_in_at DESC LIMIT ?",
                 this::mapRow, limit);
     }
@@ -96,6 +105,7 @@ public class TicketDAO extends BaseDAO {
         t.setSeatLabel(rs.getString("seat_label"));
         t.setSeatType(SeatType.fromString(rs.getString("seat_type")));
         t.setMovieTitle(rs.getString("movie_title"));
+        t.setCinemaId(getNullableInt(rs, "cinema_id"));
         t.setCinemaName(rs.getString("cinema_name"));
         t.setTheaterName(rs.getString("theater_name"));
         t.setShowtimeStart(getLocalDateTime(rs, "showtime_start"));

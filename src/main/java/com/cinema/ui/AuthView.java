@@ -82,6 +82,7 @@ public class AuthView {
         card.setPadding(new Insets(28));
 
         TabPane tabs = new TabPane();
+        tabs.setId("authTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         Tab loginTab = new Tab("Đăng nhập", buildLoginForm());
@@ -99,15 +100,19 @@ public class AuthView {
         box.setPadding(new Insets(18, 4, 6, 4));
 
         TextField userField = new TextField();
+        userField.setId("authLoginUser");
         userField.setPromptText("Nhập tên đăng nhập (vd: customer1)");
         PasswordField passField = new PasswordField();
+        passField.setId("authLoginPass");
         passField.setPromptText("Nhập mật khẩu");
 
         Label errorLabel = new Label();
+        errorLabel.setId("authLoginErr");
         errorLabel.getStyleClass().add("field-error");
         errorLabel.setWrapText(true);
 
         Button loginBtn = UiHelper.primaryBtn("Đăng nhập", FontAwesomeSolid.SIGN_IN_ALT);
+        loginBtn.setId("authLoginBtn");
         loginBtn.setMaxWidth(Double.MAX_VALUE);
         loginBtn.setDefaultButton(true);
 
@@ -169,23 +174,31 @@ public class AuthView {
         box.setPadding(new Insets(16, 4, 6, 4));
 
         TextField userField = new TextField();
+        userField.setId("authRegUser");
         userField.setPromptText("Ít nhất 5 ký tự (chữ, số, _, .)");
         TextField fullNameField = new TextField();
+        fullNameField.setId("authRegFullName");
         fullNameField.setPromptText("Họ và tên");
         TextField emailField = new TextField();
+        emailField.setId("authRegEmail");
         emailField.setPromptText("example@email.com");
         TextField phoneField = new TextField();
+        phoneField.setId("authRegPhone");
         phoneField.setPromptText("Số điện thoại (tùy chọn)");
         PasswordField passField = new PasswordField();
+        passField.setId("authRegPass");
         passField.setPromptText("Từ 8 đến 100 ký tự");
         PasswordField confirmField = new PasswordField();
+        confirmField.setId("authRegConfirm");
         confirmField.setPromptText("Nhập lại mật khẩu");
 
         Label errorLabel = new Label();
+        errorLabel.setId("authRegErr");
         errorLabel.getStyleClass().add("field-error");
         errorLabel.setWrapText(true);
 
         Button regBtn = UiHelper.primaryBtn("Tạo tài khoản", FontAwesomeSolid.USER_PLUS);
+        regBtn.setId("authRegBtn");
         regBtn.setMaxWidth(Double.MAX_VALUE);
 
         regBtn.setOnAction(e -> {

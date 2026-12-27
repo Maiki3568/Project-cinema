@@ -44,6 +44,7 @@ public class OrderLookupView {
         // Filters
         HBox bar = new HBox(10);
         bar.setAlignment(Pos.CENTER_LEFT);
+        keywordField.setId("orderLookupKeyword");
         keywordField.setPromptText("Mã đơn, tên đăng nhập, SĐT hoặc tên khách...");
         keywordField.setPrefWidth(290);
         keywordField.setOnAction(e -> load());
@@ -57,6 +58,7 @@ public class OrderLookupView {
         statusFilter.setOnAction(e -> load());
 
         Button searchBtn = UiHelper.primaryBtn("Tra cứu", FontAwesomeSolid.SEARCH);
+        searchBtn.setId("orderLookupSearchBtn");
         searchBtn.setOnAction(e -> load());
         Button clearBtn = UiHelper.secondaryBtn("Xóa lọc", FontAwesomeSolid.TIMES);
         clearBtn.setOnAction(e -> {
@@ -80,6 +82,7 @@ public class OrderLookupView {
     }
 
     private void setupTable() {
+        table.setId("orderLookupTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<Booking, String> cCode = new TableColumn<>("Mã đơn");
         cCode.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getBookingCode()));

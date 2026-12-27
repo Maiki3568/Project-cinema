@@ -30,7 +30,7 @@ public class CheckInService {
     private final TicketDAO ticketDAO = new TicketDAO();
 
     public CheckInResult checkIn(User actor, String rawCode) {
-        AuthorizationService.requireStaffOrAdmin(actor);
+        Integer staffCinemaId = AuthorizationService.requireStaffCinemaId(actor);
         String code = rawCode == null ? "" : rawCode.trim();
         if (code.isEmpty()) {
             return new CheckInResult(CheckInStatus.NOT_FOUND, "Vui lòng nhập hoặc quét mã vé.", null);
@@ -52,6 +52,10 @@ public class CheckInService {
                     conn.rollback();
                     return new CheckInResult(CheckInStatus.NOT_FOUND,
                             "Không tìm thấy vé với mã '" + code + "'.", null);
+                }
+                if (staffCinemaId != null && !staffCinemaId.equals(t.getCinemaId())) {
+                    conn.rollback();
+                    throw new com.cinema.util.AuthorizationException("Bạn chỉ được soát vé thuộc rạp mình quản lý.");
                 }
 
                 BookingStatus bs = t.getBookingStatus();
@@ -104,7 +108,7 @@ public class CheckInService {
     }
 
     public List<Ticket> getRecentCheckIns(User actor, int limit) {
-        AuthorizationService.requireStaffOrAdmin(actor);
-        return ticketDAO.findRecentCheckedIn(limit);
+        Integer staffCinemaId = AuthorizationService.requireStaffCinemaId(actor);
+        return ticketDAO.findRecentCheckedIn(limit, staffCinemaId);
     }
 }

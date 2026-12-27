@@ -122,7 +122,7 @@ public class BookingService {
                                              boolean isCounterSale, String customerName, String customerPhone) {
         AuthorizationService.requireLoggedIn(actor);
         if (isCounterSale) {
-            AuthorizationService.requireStaffOrAdmin(actor);
+            AuthorizationService.requireStaffCinemaId(actor);
         }
         if (seatSelections == null || seatSelections.isEmpty()) {
             throw new ValidationException("Vui lòng chọn ít nhất một ghế.");
@@ -144,6 +144,9 @@ public class BookingService {
                 Showtime showtime = showtimeDAO.findById(conn, showtimeId);
                 if (showtime == null || !showtime.isActive() || !showtimeDAO.isFullyActive(conn, showtimeId)) {
                     throw new ValidationException("Suất chiếu không tồn tại hoặc phim/phòng/rạp đã ngừng hoạt động.");
+                }
+                if (isCounterSale) {
+                    AuthorizationService.requireCinemaScope(actor, showtime.getCinemaId());
                 }
                 if (showtimeDAO.hasStarted(conn, showtimeId)) {
                     throw new ValidationException("Không thể đặt vé cho suất chiếu đã bắt đầu.");
@@ -276,7 +279,7 @@ public class BookingService {
                                            List<FoodSelection> foodSelections, String promoCode,
                                            String customerName, String customerPhone,
                                            PaymentMethod method, BigDecimal cashReceived) {
-        AuthorizationService.requireStaffOrAdmin(actor);
+        AuthorizationService.requireStaffCinemaId(actor);
         if (method == null) throw new ValidationException("Vui lòng chọn phương thức thanh toán.");
         if (seatSelections == null || seatSelections.isEmpty()) {
             throw new ValidationException("Vui lòng chọn ít nhất một ghế.");
@@ -298,6 +301,7 @@ public class BookingService {
                 if (showtime == null || !showtime.isActive() || !showtimeDAO.isFullyActive(conn, showtimeId)) {
                     throw new ValidationException("Suất chiếu không tồn tại hoặc phim/phòng/rạp đã ngừng hoạt động.");
                 }
+                AuthorizationService.requireCinemaScope(actor, showtime.getCinemaId());
                 if (showtimeDAO.hasStarted(conn, showtimeId)) {
                     throw new ValidationException("Không thể bán vé cho suất chiếu đã bắt đầu.");
                 }
@@ -447,7 +451,11 @@ public class BookingService {
             try {
                 Booking b = bookingDAO.findByIdForUpdate(conn, bookingId);
                 if (b == null) throw new ValidationException("Không tìm thấy đơn đặt vé.");
-                AuthorizationService.requireBookingAccess(actor, b);
+                Integer bookingCinemaId = bookingDAO.findCinemaIdByBooking(conn, bookingId);
+                if (method == PaymentMethod.CASH) {
+                    AuthorizationService.requireCinemaScope(actor, bookingCinemaId);
+                }
+                AuthorizationService.requireBookingAccess(actor, b, bookingCinemaId);
 
                 if (b.getPaymentStatus() == BookingStatus.PAID) {
                     throw new ConflictException("Đơn đặt vé này đã được thanh toán trước đó.");
@@ -528,7 +536,8 @@ public class BookingService {
             try {
                 Booking b = bookingDAO.findByIdForUpdate(conn, bookingId);
                 if (b == null) throw new ValidationException("Không tìm thấy đơn đặt vé.");
-                AuthorizationService.requireBookingAccess(actor, b);
+                Integer bookingCinemaId = bookingDAO.findCinemaIdByBooking(conn, bookingId);
+                AuthorizationService.requireBookingAccess(actor, b, bookingCinemaId);
 
                 if (b.getPaymentStatus() == BookingStatus.PENDING) {
                     releaseBookingResources(conn, bookingId, BookingStatus.CANCELLED);
@@ -576,15 +585,16 @@ public class BookingService {
     }
 
     public List<Booking> searchBookings(User actor, String keyword, LocalDate fromDate, LocalDate toDate, BookingStatus status) {
-        AuthorizationService.requireStaffOrAdmin(actor);
+        Integer cinemaScope = AuthorizationService.requireStaffCinemaId(actor);
         expireOverdueBookings();
-        return bookingDAO.search(keyword, fromDate, toDate, status);
+        return bookingDAO.search(keyword, fromDate, toDate, status, cinemaScope);
     }
 
     public Booking getBookingDetail(User actor, int bookingId) {
+        AuthorizationService.requireLoggedIn(actor);
         Booking b = bookingDAO.findById(bookingId);
         if (b == null) return null;
-        AuthorizationService.requireBookingAccess(actor, b);
+        AuthorizationService.requireBookingAccess(actor, b, b.getCinemaId());
         b.setTickets(ticketDAO.findByBookingId(bookingId));
         b.setFoodOrders(foodDAO.findOrdersByBookingId(bookingId));
         b.setPayments(paymentDAO.findByBookingId(bookingId));

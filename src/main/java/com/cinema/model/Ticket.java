@@ -17,6 +17,7 @@ public class Ticket {
     private String seatLabel;
     private SeatType seatType = SeatType.REGULAR;
     private String movieTitle;
+    private Integer cinemaId;
     private String cinemaName;
     private String theaterName;
     private LocalDateTime showtimeStart;
@@ -59,6 +60,9 @@ public class Ticket {
 
     public String getMovieTitle() { return movieTitle; }
     public void setMovieTitle(String movieTitle) { this.movieTitle = movieTitle; }
+
+    public Integer getCinemaId() { return cinemaId; }
+    public void setCinemaId(Integer cinemaId) { this.cinemaId = cinemaId; }
 
     public String getCinemaName() { return cinemaName; }
     public void setCinemaName(String cinemaName) { this.cinemaName = cinemaName; }

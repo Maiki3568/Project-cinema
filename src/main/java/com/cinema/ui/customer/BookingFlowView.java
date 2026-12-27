@@ -55,9 +55,11 @@ import java.util.Set;
  * 1. Seat map -> 2. Ticket type per seat -> 3. Food & drinks -> 4. Promo -> Hold seats (5-min countdown) -> Simulated payment -> QR/PDF.
  */
 public class BookingFlowView {
+    public static volatile java.util.function.BiConsumer<Long, Integer> testSeatLoadDelayHook;
+
     private final BorderPane root;
     private final User actor;
-    private final Showtime showtime;
+    private Showtime showtime;
     private final Runnable onBack;
 
     private final Set<Integer> selectedSeatIds = new LinkedHashSet<>();
@@ -215,11 +217,22 @@ public class BookingFlowView {
         loadFood();
     }
 
+    public void switchShowtimeForTest(Showtime nextShowtime) {
+        this.showtime = nextShowtime;
+        this.selectedSeatIds.clear();
+        this.ticketTypes.clear();
+        loadSeats();
+    }
+
     private void loadSeats() {
         long seq = seatReqSeq.incrementAndGet();
+        int stId = showtime.getId();
         AsyncTask.run(() -> {
             AppServices.BOOKING.expireOverdueBookings();
-            return AppServices.SHOWTIME.getShowtimeSeats(showtime.getId());
+            List<ShowtimeSeat> list = AppServices.SHOWTIME.getShowtimeSeats(stId);
+            java.util.function.BiConsumer<Long, Integer> hook = testSeatLoadDelayHook;
+            if (hook != null) hook.accept(seq, stId);
+            return list;
         }, seats -> {
             if (seq != seatReqSeq.get()) return;
             seatMapById.clear();
@@ -327,6 +340,7 @@ public class BookingFlowView {
             seatLbl.setStyle("-fx-font-weight: 700; -fx-min-width: 130;");
 
             ComboBox<TicketType> cb = new ComboBox<>();
+            cb.setId("bookingTicketType-" + seatId);
             cb.getItems().addAll(TicketType.values());
             cb.setValue(curType);
             cb.setDisable(heldBooking != null);
@@ -464,6 +478,7 @@ public class BookingFlowView {
         rbBank.setToggleGroup(group);
 
         Button payBtn = UiHelper.primaryBtn("Xác nhận thanh toán", FontAwesomeSolid.CHECK_CIRCLE);
+        payBtn.setId("bookingPayBtn");
         payBtn.setMaxWidth(Double.MAX_VALUE);
         payBtn.setOnAction(e -> {
             if (heldBooking == null) return;

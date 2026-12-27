@@ -49,16 +49,47 @@ public final class AuthorizationService {
         requireRole(actor, UserRole.STAFF, UserRole.ADMIN);
     }
 
+    /**
+     * Returns null for ADMIN (all cinemas) or the assigned cinemaId from DB for STAFF.
+     * Throws AuthorizationException if STAFF has no assigned cinema.
+     */
+    public static Integer requireStaffCinemaId(User actor) {
+        requireStaffOrAdmin(actor);
+        if (actor.getRole() == UserRole.ADMIN) {
+            return null;
+        }
+        if (actor.getStaffCinemaId() == null) {
+            throw new AuthorizationException("Tài khoản nhân viên chưa được gán rạp làm việc.");
+        }
+        return actor.getStaffCinemaId();
+    }
+
+    public static void requireCinemaScope(User actor, Integer targetCinemaId) {
+        Integer staffCinemaId = requireStaffCinemaId(actor);
+        if (staffCinemaId != null && (targetCinemaId == null || !staffCinemaId.equals(targetCinemaId))) {
+            throw new AuthorizationException("Bạn chỉ được thao tác với dữ liệu thuộc rạp mình quản lý.");
+        }
+    }
+
     public static void requireBookingAccess(User actor, Booking booking) {
+        requireBookingAccess(actor, booking, booking != null ? booking.getCinemaId() : null);
+    }
+
+    public static void requireBookingAccess(User actor, Booking booking, Integer bookingCinemaId) {
         requireLoggedIn(actor);
         if (booking == null) {
             throw new AuthorizationException("Không tìm thấy đơn đặt vé.");
         }
-        if (actor.getRole() == UserRole.ADMIN || actor.getRole() == UserRole.STAFF) {
+        if (actor.getRole() == UserRole.ADMIN) {
             return;
         }
-        if (booking.getUserId() == null || booking.getUserId() != actor.getId()) {
-            throw new AuthorizationException("Bạn không có quyền truy cập đơn đặt vé của người khác.");
+        if (booking.getUserId() != null && booking.getUserId() == actor.getId()) {
+            return;
         }
+        if (actor.getRole() == UserRole.STAFF) {
+            requireCinemaScope(actor, bookingCinemaId);
+            return;
+        }
+        throw new AuthorizationException("Bạn không có quyền truy cập đơn đặt vé của người khác.");
     }
 }

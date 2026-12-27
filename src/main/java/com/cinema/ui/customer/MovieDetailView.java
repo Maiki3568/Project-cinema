@@ -147,6 +147,7 @@ public class MovieDetailView {
         todayBtn.getStyleClass().add("btn-sm");
         todayBtn.setOnAction(e -> datePicker.setValue(LocalDate.now()));
         Button tomorrowBtn = UiHelper.secondaryBtn("Ngày mai", null);
+        tomorrowBtn.setId("detailTomorrowBtn");
         tomorrowBtn.getStyleClass().add("btn-sm");
         tomorrowBtn.setOnAction(e -> datePicker.setValue(LocalDate.now().plusDays(1)));
         Button allDatesBtn = UiHelper.secondaryBtn("Tất cả ngày sắp tới", null);
@@ -199,6 +200,7 @@ public class MovieDetailView {
 
     private VBox createShowtimeChip(Showtime st) {
         VBox chip = new VBox(4);
+        chip.setId("showtimeChip-" + st.getId());
         chip.getStyleClass().add("showtime-chip");
         chip.setMinWidth(230);
 

@@ -253,8 +253,8 @@ public final class PdfExportUtil {
             doc.add(new Paragraph(" "));
 
             addRevenueSection(doc, "1. DOANH THU THEO NGÀY", "Ngày", byDate, f);
-            addRevenueSection(doc, "2. DOANH THU THEO PHIM (TIỀN VÉ)", "Phim", byMovie, f);
-            addRevenueSection(doc, "3. DOANH THU THEO RẠP (TIỀN VÉ)", "Rạp", byCinema, f);
+            addRevenueSection(doc, "2. THEO PHIM — Doanh thu vé (trước giảm giá, chưa gồm bắp nước)", "Phim", byMovie, f);
+            addRevenueSection(doc, "3. THEO RẠP — Doanh thu vé (trước giảm giá, chưa gồm bắp nước)", "Rạp", byCinema, f);
 
             doc.close();
             return out.toByteArray();

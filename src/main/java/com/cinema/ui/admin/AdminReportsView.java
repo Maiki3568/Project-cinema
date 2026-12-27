@@ -80,20 +80,30 @@ public class AdminReportsView {
         summaryLbl.setStyle("-fx-font-weight: 700; -fx-font-size: 14px;");
 
         TabPane tabs = new TabPane();
+        tabs.setId("reportsTabPane");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
+        dateTable.setId("reportsDateTable");
+        movieTable.setId("reportsMovieTable");
+        cinemaTable.setId("reportsCinemaTable");
+        Label movieNote = new Label("Doanh thu vé (trước giảm giá, chưa gồm bắp nước)");
+        movieNote.setId("reportsMovieTitleLbl");
+        movieNote.getStyleClass().add("section-title");
+        Label cinemaNote = new Label("Doanh thu vé (trước giảm giá, chưa gồm bắp nước)");
+        cinemaNote.setId("reportsCinemaTitleLbl");
+        cinemaNote.getStyleClass().add("section-title");
         tabs.getTabs().addAll(
-                new Tab("Theo ngày", wrapTable(dateTable)),
-                new Tab("Theo phim (tiền vé)", wrapTable(movieTable)),
-                new Tab("Theo rạp (tiền vé)", wrapTable(cinemaTable))
+                new Tab("Theo ngày", wrapTable(dateTable, null)),
+                new Tab("Theo phim — Doanh thu vé", wrapTable(movieTable, movieNote)),
+                new Tab("Theo rạp — Doanh thu vé", wrapTable(cinemaTable, cinemaNote))
         );
 
         root.getChildren().addAll(bar, summaryCard, tabs);
         loadReports();
     }
 
-    private VBox wrapTable(TableView<ReportDAO.RevenueRow> tbl) {
-        VBox box = new VBox(tbl);
+    private VBox wrapTable(TableView<ReportDAO.RevenueRow> tbl, Label heading) {
+        VBox box = heading != null ? new VBox(8, heading, tbl) : new VBox(tbl);
         box.getStyleClass().add("card");
         VBox.setVgrow(tbl, Priority.ALWAYS);
         VBox.setVgrow(box, Priority.ALWAYS);

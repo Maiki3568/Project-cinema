@@ -31,6 +31,7 @@ public class Booking {
     private String movieTitle;
     private Integer movieId;
     private String theaterName;
+    private Integer cinemaId;
     private String cinemaName;
     private String seatSummary;
     private String paymentMethod;
@@ -110,6 +111,9 @@ public class Booking {
 
     public String getTheaterName() { return theaterName; }
     public void setTheaterName(String theaterName) { this.theaterName = theaterName; }
+
+    public Integer getCinemaId() { return cinemaId; }
+    public void setCinemaId(Integer cinemaId) { this.cinemaId = cinemaId; }
 
     public String getCinemaName() { return cinemaName; }
     public void setCinemaName(String cinemaName) { this.cinemaName = cinemaName; }

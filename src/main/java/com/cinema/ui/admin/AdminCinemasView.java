@@ -115,9 +115,11 @@ public class AdminCinemasView {
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
         Button addBtn = UiHelper.primaryBtn("Thêm thành phố", FontAwesomeSolid.PLUS);
+        addBtn.setId("adminAddCityBtn");
         addBtn.setOnAction(e -> openCityDialog(null));
         bar.getChildren().addAll(citySearch, sp, addBtn);
 
+        cityTable.setId("adminCitiesTable");
         cityTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<City, Number> cId = new TableColumn<>("ID");
         cId.setMaxWidth(70);
@@ -513,11 +515,13 @@ public class AdminCinemasView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(18));
         TextField name = new TextField(existing != null ? existing.getName() : "");
+        name.setId("cityNameField");
         Label err = new Label();
         err.getStyleClass().add("field-error");
         CheckBox active = new CheckBox("Hoạt động");
         active.setSelected(existing == null || existing.isActive());
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("citySaveBtn");
         save.setOnAction(e -> {
             if (name.getText().trim().isEmpty()) { err.setText("Vui lòng nhập tên thành phố."); return; }
             City c = existing != null ? existing : new City();

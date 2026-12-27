@@ -30,9 +30,9 @@ public final class ExcelExportUtil {
                                                 List<ReportDAO.RevenueRow> byCinema,
                                                 File targetFile) {
         try (Workbook wb = new XSSFWorkbook()) {
-            writeSheet(wb, "Theo ngày", "Ngày", from, to, byDate);
-            writeSheet(wb, "Theo phim", "Phim", from, to, byMovie);
-            writeSheet(wb, "Theo rạp", "Rạp", from, to, byCinema);
+            writeSheet(wb, "Theo ngày", "BÁO CÁO DOANH THU — THEO NGÀY", "Ngày", from, to, byDate);
+            writeSheet(wb, "Theo phim", "THEO PHIM — Doanh thu vé (trước giảm giá, chưa gồm bắp nước)", "Phim", from, to, byMovie);
+            writeSheet(wb, "Theo rạp", "THEO RẠP — Doanh thu vé (trước giảm giá, chưa gồm bắp nước)", "Rạp", from, to, byCinema);
 
             try (FileOutputStream fos = new FileOutputStream(targetFile)) {
                 wb.write(fos);
@@ -42,7 +42,7 @@ public final class ExcelExportUtil {
         }
     }
 
-    private static void writeSheet(Workbook wb, String sheetName, String labelHeader,
+    private static void writeSheet(Workbook wb, String sheetName, String reportTitle, String labelHeader,
                                    LocalDate from, LocalDate to, List<ReportDAO.RevenueRow> rows) {
         Sheet sheet = wb.createSheet(sheetName);
 
@@ -67,7 +67,7 @@ public final class ExcelExportUtil {
 
         Row titleRow = sheet.createRow(0);
         Cell tc = titleRow.createCell(0);
-        tc.setCellValue("BÁO CÁO DOANH THU — " + sheetName.toUpperCase());
+        tc.setCellValue(reportTitle);
         tc.setCellStyle(titleStyle);
 
         Row subRow = sheet.createRow(1);

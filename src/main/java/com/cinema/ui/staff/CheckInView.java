@@ -45,11 +45,13 @@ public class CheckInView {
         Label hint = new Label("Hỗ trợ máy quét QR kiểu bàn phím (tự nhấn Enter). Vé thử nghiệm hôm nay: DEMO-CHECKIN");
         hint.getStyleClass().add("muted-text");
 
+        codeField.setId("checkInCodeField");
         codeField.setPromptText("Nhập hoặc quét mã vé (vd: DEMO-CHECKIN)...");
         codeField.setStyle("-fx-font-size: 17px; -fx-font-family: Consolas, monospace; -fx-padding: 12 14;");
         HBox.setHgrow(codeField, Priority.ALWAYS);
 
         Button checkBtn = UiHelper.primaryBtn("Soát vé", FontAwesomeSolid.QRCODE);
+        checkBtn.setId("checkInSubmitBtn");
         checkBtn.setStyle("-fx-font-size: 15px; -fx-padding: 12 24;");
         checkBtn.setOnAction(e -> doCheckIn());
         codeField.setOnAction(e -> doCheckIn());
@@ -58,6 +60,7 @@ public class CheckInView {
         row.setAlignment(Pos.CENTER_LEFT);
         scanCard.getChildren().addAll(title, hint, row);
 
+        resultBanner.setId("checkInResultBanner");
         resultBanner.setVisible(false);
         resultBanner.setManaged(false);
 
@@ -84,6 +87,7 @@ public class CheckInView {
     }
 
     private void setupTable() {
+        historyTable.setId("checkInHistoryTable");
         historyTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<Ticket, String> cCode = new TableColumn<>("Mã vé");
         cCode.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTicketCode()));

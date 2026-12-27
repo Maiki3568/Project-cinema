@@ -21,6 +21,7 @@ public class BookingDAO extends BaseDAO {
               (SELECT m.id FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN showtimes st ON st.id = ss.showtime_id JOIN movies m ON m.id = st.movie_id WHERE t.booking_id = b.id LIMIT 1) AS movie_id,
               (SELECT m.title FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN showtimes st ON st.id = ss.showtime_id JOIN movies m ON m.id = st.movie_id WHERE t.booking_id = b.id LIMIT 1) AS movie_title,
               (SELECT th.name FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN showtimes st ON st.id = ss.showtime_id JOIN theaters th ON th.id = st.theater_id WHERE t.booking_id = b.id LIMIT 1) AS theater_name,
+              (SELECT th.cinema_id FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN showtimes st ON st.id = ss.showtime_id JOIN theaters th ON th.id = st.theater_id WHERE t.booking_id = b.id LIMIT 1) AS cinema_id,
               (SELECT c.name FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN showtimes st ON st.id = ss.showtime_id JOIN theaters th ON th.id = st.theater_id JOIN cinemas c ON c.id = th.cinema_id WHERE t.booking_id = b.id LIMIT 1) AS cinema_name,
               (SELECT GROUP_CONCAT(CONCAT(se.row_label, se.seat_number) ORDER BY se.row_label, se.seat_number SEPARATOR ', ')
                FROM tickets t JOIN showtime_seats ss ON ss.id = t.showtime_seat_id JOIN seats se ON se.id = ss.seat_id WHERE t.booking_id = b.id) AS seat_summary,
@@ -40,7 +41,7 @@ public class BookingDAO extends BaseDAO {
     public Booking findByIdForUpdate(Connection conn, int id) throws SQLException {
         return queryOne(conn, "SELECT b.*, NULL AS username, NULL AS staff_name, NULL AS promotion_code, "
                 + "NULL AS showtime_id, NULL AS showtime_start, NULL AS movie_id, NULL AS movie_title, "
-                + "NULL AS theater_name, NULL AS cinema_name, NULL AS seat_summary, NULL AS payment_method, NULL AS transaction_id, "
+                + "NULL AS theater_name, NULL AS cinema_id, NULL AS cinema_name, NULL AS seat_summary, NULL AS payment_method, NULL AS transaction_id, "
                 + "CASE WHEN b.expires_at IS NULL THEN 0 ELSE GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.expires_at)) END AS remaining_seconds "
                 + "FROM bookings b WHERE b.id = ? FOR UPDATE", this::mapRow, id);
     }
@@ -54,6 +55,10 @@ public class BookingDAO extends BaseDAO {
     }
 
     public List<Booking> search(String keyword, LocalDate fromDate, LocalDate toDate, BookingStatus status) {
+        return search(keyword, fromDate, toDate, status, null);
+    }
+
+    public List<Booking> search(String keyword, LocalDate fromDate, LocalDate toDate, BookingStatus status, Integer cinemaId) {
         StringBuilder sql = new StringBuilder(BASE_SELECT).append(" WHERE 1=1 ");
         List<Object> params = new ArrayList<>();
         if (keyword != null && !keyword.isBlank()) {
@@ -75,6 +80,18 @@ public class BookingDAO extends BaseDAO {
         if (status != null) {
             sql.append(" AND b.payment_status = ? ");
             params.add(status.name());
+        }
+        if (cinemaId != null) {
+            sql.append("""
+                     AND EXISTS (
+                       SELECT 1 FROM tickets t2
+                       JOIN showtime_seats ss2 ON ss2.id = t2.showtime_seat_id
+                       JOIN showtimes st2 ON st2.id = ss2.showtime_id
+                       JOIN theaters th2 ON th2.id = st2.theater_id
+                       WHERE t2.booking_id = b.id AND th2.cinema_id = ?
+                     )
+                    """);
+            params.add(cinemaId);
         }
         sql.append(" ORDER BY b.booked_at DESC, b.id DESC LIMIT 500");
         return query(sql.toString(), this::mapRow, params.toArray());
@@ -147,6 +164,17 @@ public class BookingDAO extends BaseDAO {
                 """, rs -> rs.getInt(1), bookingId);
     }
 
+    public Integer findCinemaIdByBooking(Connection conn, int bookingId) throws SQLException {
+        return queryOne(conn, """
+                SELECT th.cinema_id FROM tickets t
+                JOIN showtime_seats ss ON ss.id = t.showtime_seat_id
+                JOIN showtimes st ON st.id = ss.showtime_id
+                JOIN theaters th ON th.id = st.theater_id
+                WHERE t.booking_id = ?
+                LIMIT 1
+                """, rs -> rs.getInt(1), bookingId);
+    }
+
     public boolean updateStatusIfCurrent(Connection conn, int bookingId, BookingStatus expected, BookingStatus target) throws SQLException {
         return executeUpdate(conn, "UPDATE bookings SET payment_status = ? WHERE id = ? AND payment_status = ?",
                 target.name(), bookingId, expected.name()) == 1;
@@ -176,6 +204,7 @@ public class BookingDAO extends BaseDAO {
         b.setMovieId(getNullableInt(rs, "movie_id"));
         b.setMovieTitle(rs.getString("movie_title"));
         b.setTheaterName(rs.getString("theater_name"));
+        b.setCinemaId(getNullableInt(rs, "cinema_id"));
         b.setCinemaName(rs.getString("cinema_name"));
         b.setSeatSummary(rs.getString("seat_summary"));
         b.setPaymentMethod(rs.getString("payment_method"));

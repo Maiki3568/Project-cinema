@@ -46,6 +46,7 @@ public class AdminUsersView {
 
         HBox bar = new HBox(10);
         bar.setAlignment(Pos.CENTER_LEFT);
+        searchField.setId("adminUsersSearch");
         searchField.setPromptText("Tìm username, họ tên, email, SĐT...");
         searchField.setPrefWidth(290);
         searchField.setOnAction(e -> load());
@@ -54,6 +55,7 @@ public class AdminUsersView {
         roleFilter.getItems().addAll(UserRole.values());
         roleFilter.setOnAction(e -> applyFilter());
         Button searchBtn = UiHelper.secondaryBtn("Tìm kiếm", FontAwesomeSolid.SEARCH);
+        searchBtn.setId("adminUsersSearchBtn");
         searchBtn.setOnAction(e -> load());
         bar.getChildren().addAll(searchField, roleFilter, searchBtn);
 
@@ -69,6 +71,7 @@ public class AdminUsersView {
     }
 
     private void setupTable() {
+        table.setId("adminUsersTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<User, Number> cId = new TableColumn<>("ID");
@@ -142,6 +145,7 @@ public class AdminUsersView {
                 super.updateItem(item, empty);
                 if (empty) { setGraphic(null); return; }
                 User u = getTableView().getItems().get(getIndex());
+                lockBtn.setId("userLockBtn-" + u.getUsername());
                 lockBtn.setText(u.isActive() ? "Khóa" : "Mở");
                 lockBtn.getStyleClass().removeAll("btn-danger", "btn-success");
                 lockBtn.getStyleClass().add(u.isActive() ? "btn-danger" : "btn-success");

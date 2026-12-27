@@ -52,6 +52,7 @@ public class AdminPromotionsView {
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
         Button addBtn = UiHelper.primaryBtn("Thêm mã khuyến mãi", FontAwesomeSolid.PLUS);
+        addBtn.setId("adminAddPromoBtn");
         addBtn.setOnAction(e -> openDialog(null));
         bar.getChildren().addAll(searchField, searchBtn, sp, addBtn);
 
@@ -67,6 +68,7 @@ public class AdminPromotionsView {
     }
 
     private void setupTable() {
+        table.setId("adminPromosTable");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<Promotion, String> cCode = new TableColumn<>("Mã khuyến mãi");
@@ -154,8 +156,10 @@ public class AdminPromotionsView {
         box.setPadding(new Insets(18));
 
         TextField code = new TextField(existing != null ? existing.getCode() : "");
+        code.setId("promoCodeField");
         code.setPromptText("VD: GIAM15");
         TextField pct = new TextField(existing != null ? existing.getDiscountPercentage().stripTrailingZeros().toPlainString() : "10");
+        pct.setId("promoPctField");
         pct.setPromptText("1 - 100");
         DatePicker exp = new DatePicker(existing != null ? existing.getExpiryDate() : LocalDate.now().plusDays(30));
         exp.setMaxWidth(Double.MAX_VALUE);
@@ -165,6 +169,7 @@ public class AdminPromotionsView {
         err.getStyleClass().add("field-error");
 
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("promoSaveBtn");
         Button cancel = UiHelper.secondaryBtn("Hủy", null);
         cancel.setOnAction(e -> d.close());
         save.setOnAction(e -> {

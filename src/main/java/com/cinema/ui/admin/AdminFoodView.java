@@ -56,6 +56,7 @@ public class AdminFoodView {
         root.setPadding(new Insets(18));
 
         TabPane tabs = new TabPane();
+        tabs.setId("adminFoodTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         tabs.getTabs().addAll(
@@ -162,9 +163,11 @@ public class AdminFoodView {
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
         Button addBtn = UiHelper.primaryBtn("Thêm món mới", FontAwesomeSolid.PLUS);
+        addBtn.setId("adminAddFoodBtn");
         addBtn.setOnAction(e -> openFoodDialog(null));
         bar.getChildren().addAll(foodSearch, sp, addBtn);
 
+        foodTable.setId("adminFoodTable");
         foodTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         TableColumn<Food, String> cName = new TableColumn<>("Tên món");
         cName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
@@ -265,6 +268,7 @@ public class AdminFoodView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(18));
         TextField name = new TextField(existing != null ? existing.getName() : "");
+        name.setId("foodNameField");
         ComboBox<String> cat = new ComboBox<>();
         cat.setEditable(true);
         cat.getItems().addAll("Bắp rang", "Nước uống", "Combo", "Đồ ăn nhẹ");
@@ -279,6 +283,7 @@ public class AdminFoodView {
         err.getStyleClass().add("field-error");
 
         Button save = UiHelper.primaryBtn("Lưu", FontAwesomeSolid.SAVE);
+        save.setId("foodSaveBtn");
         Button cancel = UiHelper.secondaryBtn("Hủy", null);
         cancel.setOnAction(e -> d.close());
         save.setOnAction(e -> {
