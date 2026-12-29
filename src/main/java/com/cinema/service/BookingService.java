@@ -172,11 +172,12 @@ public class BookingService {
                     throw new ConflictException("Ghế vừa được người khác chọn. Sơ đồ sẽ tự tải lại.");
                 }
 
-                // Validate promotion inside transaction
+                // Validate promotion inside transaction using DB clock
+                LocalDate dbToday = showtimeDAO.getDbNow(conn).toLocalDate();
                 Promotion promo = null;
                 if (promoCode != null && !promoCode.isBlank()) {
                     promo = promotionDAO.findByCode(conn, promoCode);
-                    if (promo == null || !promo.isValidToday()) {
+                    if (promo == null || !promo.isValidOn(dbToday)) {
                         throw new ValidationException("Mã khuyến mãi không hợp lệ hoặc đã hết hạn.");
                     }
                 }
@@ -222,7 +223,6 @@ public class BookingService {
                     preparedTickets.add(tk);
                 }
 
-                LocalDate dbToday = showtimeDAO.getDbNow(conn).toLocalDate();
                 PricingService.PriceBreakdown breakdown = PricingService.calculateTotal(
                         ticketPrices, promo, foodLines, dbToday);
 

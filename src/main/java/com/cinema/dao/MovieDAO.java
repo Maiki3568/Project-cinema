@@ -105,6 +105,13 @@ public class MovieDAO extends BaseDAO {
                         rs -> rs.getInt(1), m.getId());
 
                 if (oldDuration != null && oldDuration != m.getDurationMinutes()) {
+                    // Lock affected theaters in deterministic order to serialize against showtime creation
+                    query(conn, """
+                            SELECT id FROM theaters
+                            WHERE id IN (SELECT DISTINCT theater_id FROM showtimes WHERE movie_id = ? AND start_time > NOW())
+                            ORDER BY id FOR UPDATE
+                            """, rs -> rs.getInt(1), m.getId());
+
                     // Validate that updating duration does not cause any overlap (including 15-min cleaning buffer)
                     int newDur = m.getDurationMinutes();
                     Integer conflictId = queryOne(conn, """

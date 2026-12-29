@@ -82,12 +82,22 @@ public class CheckInService {
 
                 LocalDateTime now = showtimeDAO.getDbNow(conn);
                 LocalDate today = now.toLocalDate();
-                LocalDate showDate = t.getShowtimeStart() != null ? t.getShowtimeStart().toLocalDate() : null;
-                if (showDate == null || !showDate.equals(today)) {
+                LocalDateTime showStart = t.getShowtimeStart();
+                LocalDateTime showEnd = t.getShowtimeEnd();
+                LocalDate showDate = showStart != null ? showStart.toLocalDate() : null;
+                boolean withinEarlyMidnightWindow = showStart != null
+                        && !now.isBefore(showStart.minusHours(2))
+                        && (showEnd == null || !now.isAfter(showEnd));
+                if (showDate == null || (!showDate.equals(today) && !withinEarlyMidnightWindow)) {
                     conn.rollback();
                     return new CheckInResult(CheckInStatus.WRONG_DATE,
                             "Vé sai ngày chiếu! Suất chiếu vào ngày " + FormatUtil.date(showDate)
                                     + " (hôm nay là " + FormatUtil.date(today) + ").", t);
+                }
+                if (showEnd != null && now.isAfter(showEnd)) {
+                    conn.rollback();
+                    return new CheckInResult(CheckInStatus.WRONG_DATE,
+                            "Suất chiếu đã kết thúc lúc " + FormatUtil.dateTime(showEnd) + ".", t);
                 }
 
                 ticketDAO.markCheckedIn(conn, t.getId(), now);

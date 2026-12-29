@@ -94,9 +94,6 @@ public class ShowtimeService {
                                LocalDateTime startTime, BigDecimal basePrice, boolean active) {
         AuthorizationService.requireAdmin(actor);
         validateBasic(movieId, theaterId, startTime, basePrice);
-        if (startTime.isBefore(LocalDateTime.now())) {
-            throw new ValidationException("Không thể tạo suất chiếu ở thời điểm quá khứ.");
-        }
 
         Movie movie = movieDAO.findById(movieId);
         if (movie == null) throw new ValidationException("Không tìm thấy phim đã chọn.");
@@ -154,10 +151,32 @@ public class ShowtimeService {
 
     public void deleteOrDeactivate(User actor, int showtimeId) {
         AuthorizationService.requireAdmin(actor);
-        if (showtimeDAO.hasBookings(showtimeId)) {
-            showtimeDAO.setActive(showtimeId, false);
-        } else {
-            showtimeDAO.deleteHard(showtimeId);
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Showtime existing = showtimeDAO.findById(conn, showtimeId);
+                if (existing == null) {
+                    conn.rollback();
+                    return;
+                }
+                showtimeDAO.lockTheater(conn, existing.getTheaterId());
+                if (showtimeDAO.hasBookings(conn, showtimeId)) {
+                    showtimeDAO.setActive(conn, showtimeId, false);
+                } else {
+                    showtimeDAO.deleteHard(conn, showtimeId);
+                }
+                conn.commit();
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Không thể xóa/ngừng suất chiếu: " + e.getMessage(), e);
         }
     }
 

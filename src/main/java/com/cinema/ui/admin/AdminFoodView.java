@@ -361,10 +361,8 @@ public class AdminFoodView {
                 }
                 fi.setActive(active.isSelected());
                 AsyncTask.runVoid(() -> {
-                    AppServices.CATALOG.saveFoodItem(actor, fi);
-                    if (existing != null && st != 0) {
-                        AppServices.CATALOG.adjustFoodStock(actor, fi.getId(), st);
-                    }
+                    int delta = existing != null ? st : 0;
+                    AppServices.CATALOG.saveFoodItemWithStockDelta(actor, fi, delta);
                 }, () -> { UiHelper.toastSuccess("Đã lưu giá & tồn kho!"); d.close(); reload(); },
                         ex -> UiHelper.showError("Lỗi", ex));
             } catch (NumberFormatException ex) {

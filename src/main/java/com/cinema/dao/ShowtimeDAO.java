@@ -119,6 +119,10 @@ public class ShowtimeDAO extends BaseDAO {
         return executeUpdate("UPDATE showtimes SET is_active = ? WHERE id = ?", active, id) > 0;
     }
 
+    public boolean setActive(Connection conn, int id, boolean active) throws SQLException {
+        return executeUpdate(conn, "UPDATE showtimes SET is_active = ? WHERE id = ?", active, id) > 0;
+    }
+
     public boolean hasBookings(int showtimeId) {
         Integer cnt = queryOne("""
                 SELECT COUNT(*) FROM tickets t
@@ -171,6 +175,10 @@ public class ShowtimeDAO extends BaseDAO {
 
     public int deleteHard(int showtimeId) {
         return executeUpdate("DELETE FROM showtimes WHERE id = ?", showtimeId);
+    }
+
+    public int deleteHard(Connection conn, int showtimeId) throws SQLException {
+        return executeUpdate(conn, "DELETE FROM showtimes WHERE id = ?", showtimeId);
     }
 
     private Showtime mapRow(ResultSet rs) throws SQLException {

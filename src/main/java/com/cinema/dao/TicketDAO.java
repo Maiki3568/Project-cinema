@@ -21,6 +21,7 @@ public class TicketDAO extends BaseDAO {
               c.name AS cinema_name,
               th.name AS theater_name,
               st.start_time AS showtime_start,
+              st.end_time AS showtime_end,
               st.is_active AS showtime_active,
               b.booking_code,
               b.payment_status AS booking_status,
@@ -109,6 +110,7 @@ public class TicketDAO extends BaseDAO {
         t.setCinemaName(rs.getString("cinema_name"));
         t.setTheaterName(rs.getString("theater_name"));
         t.setShowtimeStart(getLocalDateTime(rs, "showtime_start"));
+        t.setShowtimeEnd(getLocalDateTime(rs, "showtime_end"));
         t.setBookingCode(rs.getString("booking_code"));
         t.setBookingStatus(BookingStatus.fromString(rs.getString("booking_status")));
         t.setShowtimeActive(rs.getBoolean("showtime_active"));

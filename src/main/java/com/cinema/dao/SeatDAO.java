@@ -108,6 +108,9 @@ public class SeatDAO extends BaseDAO {
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);
             try {
+                // Lock theater row to serialize layout changes against showtime creation/updates
+                queryOne(conn, "SELECT id FROM theaters WHERE id = ? FOR UPDATE", rs -> rs.getInt(1), theaterId);
+
                 // First deactivate seats outside the new grid (only safe if not booked, soft-deactivate otherwise)
                 List<Seat> existing = query(conn, "SELECT * FROM seats WHERE theater_id = ?", rs -> {
                     Seat s = new Seat();

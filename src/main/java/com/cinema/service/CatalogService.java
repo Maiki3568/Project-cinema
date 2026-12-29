@@ -146,6 +146,47 @@ public class CatalogService {
         foodDAO.updateFoodItem(fi);
         return fi.getId();
     }
+
+    /**
+     * Atomically saves a FoodItem and applies an optional stock delta (for edits) in a single transaction.
+     */
+    public int saveFoodItemWithStockDelta(User actor, FoodItem fi, int stockDelta) {
+        AuthorizationService.requireAdmin(actor);
+        if (fi.getFoodId() <= 0) throw new ValidationException("Vui lòng chọn món.");
+        if (fi.getPrice() == null || fi.getPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ValidationException("Giá không được âm.");
+        }
+        if (fi.getId() <= 0 && fi.getStockQuantity() < 0) {
+            throw new ValidationException("Tồn kho không được âm.");
+        }
+        try (java.sql.Connection conn = com.cinema.util.DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int id;
+                if (fi.getId() <= 0) {
+                    id = foodDAO.insertFoodItem(conn, fi);
+                } else {
+                    foodDAO.updateFoodItem(conn, fi);
+                    id = fi.getId();
+                    if (stockDelta != 0 && !foodDAO.adjustStock(conn, id, stockDelta)) {
+                        throw new ValidationException("Không thể điều chỉnh tồn kho (số lượng sau điều chỉnh không được âm).");
+                    }
+                }
+                conn.commit();
+                return id;
+            } catch (RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } catch (java.sql.SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (java.sql.SQLException e) {
+            throw new com.cinema.util.DataAccessException("Không thể lưu món bắp nước: " + e.getMessage(), e);
+        }
+    }
     public void setFoodItemActive(User actor, int id, boolean active) {
         AuthorizationService.requireAdmin(actor);
         foodDAO.setFoodItemActive(id, active);
@@ -167,7 +208,7 @@ public class CatalogService {
         AuthorizationService.requireAdmin(actor);
         if (p.getCode() == null || p.getCode().isBlank()) throw new ValidationException("Mã khuyến mãi không được để trống.");
         if (p.getDiscountPercentage() == null
-                || p.getDiscountPercentage().compareTo(BigDecimal.ZERO) <= 0
+                || p.getDiscountPercentage().compareTo(BigDecimal.ONE) < 0
                 || p.getDiscountPercentage().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new ValidationException("Phần trăm giảm giá phải từ 1 đến 100.");
         }
@@ -209,8 +250,24 @@ public class CatalogService {
 
         if (!createAccount) {
             if (s.getId() <= 0) return staffDAO.insert(s);
-            staffDAO.update(s);
-            return s.getId();
+            try (java.sql.Connection conn = com.cinema.util.DatabaseManager.getConnection()) {
+                conn.setAutoCommit(false);
+                try {
+                    staffDAO.update(conn, s);
+                    if (s.getUserId() != null) {
+                        userDAO.updateActive(conn, s.getUserId(), s.isActive());
+                    }
+                    conn.commit();
+                    return s.getId();
+                } catch (RuntimeException | java.sql.SQLException e) {
+                    conn.rollback();
+                    throw e;
+                } finally {
+                    conn.setAutoCommit(true);
+                }
+            } catch (java.sql.SQLException e) {
+                throw new com.cinema.util.DataAccessException("Không thể cập nhật nhân viên: " + e.getMessage(), e);
+            }
         }
 
         try (java.sql.Connection conn = com.cinema.util.DatabaseManager.getConnection()) {

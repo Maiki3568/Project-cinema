@@ -112,6 +112,15 @@ public class FoodDAO extends BaseDAO {
         return id;
     }
 
+    public int insertFoodItem(Connection conn, FoodItem fi) throws SQLException {
+        int id = insertAndGetId(conn, """
+                INSERT INTO food_items (food_id, size, price, stock_quantity, is_active)
+                VALUES (?, ?, ?, ?, ?)
+                """, fi.getFoodId(), fi.getSize(), fi.getPrice(), fi.getStockQuantity(), fi.isActive());
+        fi.setId(id);
+        return id;
+    }
+
     public boolean updateFoodItem(FoodItem fi) {
         return executeUpdate("""
                 UPDATE food_items SET food_id = ?, size = ?, price = ?, is_active = ?
@@ -119,8 +128,22 @@ public class FoodDAO extends BaseDAO {
                 """, fi.getFoodId(), fi.getSize(), fi.getPrice(), fi.isActive(), fi.getId()) > 0;
     }
 
+    public boolean updateFoodItem(Connection conn, FoodItem fi) throws SQLException {
+        return executeUpdate(conn, """
+                UPDATE food_items SET food_id = ?, size = ?, price = ?, is_active = ?
+                WHERE id = ?
+                """, fi.getFoodId(), fi.getSize(), fi.getPrice(), fi.isActive(), fi.getId()) > 0;
+    }
+
     public boolean adjustStock(int foodItemId, int delta) {
         return executeUpdate("""
+                UPDATE food_items SET stock_quantity = stock_quantity + ?
+                WHERE id = ? AND stock_quantity + ? >= 0
+                """, delta, foodItemId, delta) == 1;
+    }
+
+    public boolean adjustStock(Connection conn, int foodItemId, int delta) throws SQLException {
+        return executeUpdate(conn, """
                 UPDATE food_items SET stock_quantity = stock_quantity + ?
                 WHERE id = ? AND stock_quantity + ? >= 0
                 """, delta, foodItemId, delta) == 1;

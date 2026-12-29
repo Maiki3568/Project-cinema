@@ -3,6 +3,7 @@ package com.cinema.dao;
 import com.cinema.model.User;
 import com.cinema.model.UserRole;
 
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -89,6 +90,10 @@ public class UserDAO extends BaseDAO {
 
     public boolean updateActive(int userId, boolean active) {
         return executeUpdate("UPDATE users SET is_active = ? WHERE id = ?", active, userId) > 0;
+    }
+
+    public boolean updateActive(Connection conn, int userId, boolean active) throws SQLException {
+        return executeUpdate(conn, "UPDATE users SET is_active = ? WHERE id = ?", active, userId) > 0;
     }
 
     private User mapRow(ResultSet rs) throws SQLException {

@@ -21,6 +21,7 @@ public class Ticket {
     private String cinemaName;
     private String theaterName;
     private LocalDateTime showtimeStart;
+    private LocalDateTime showtimeEnd;
     private String bookingCode;
     private BookingStatus bookingStatus;
     private boolean showtimeActive = true;
@@ -72,6 +73,9 @@ public class Ticket {
 
     public LocalDateTime getShowtimeStart() { return showtimeStart; }
     public void setShowtimeStart(LocalDateTime showtimeStart) { this.showtimeStart = showtimeStart; }
+
+    public LocalDateTime getShowtimeEnd() { return showtimeEnd; }
+    public void setShowtimeEnd(LocalDateTime showtimeEnd) { this.showtimeEnd = showtimeEnd; }
 
     public String getBookingCode() { return bookingCode; }
     public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
